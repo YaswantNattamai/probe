@@ -1,0 +1,54 @@
+[project]
+name = "probe"
+version = "0.1.0"
+description = "Probe: real-time AI voice mock interviewer"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi==0.164.0",
+    "uvicorn[standard]==0.54.0",
+    "pydantic==2.14.3",
+    "pydantic-settings==2.16.3",
+    "email-validator==2.4.0",
+    "sqlalchemy[asyncio]==2.1.9",
+    "asyncpg==0.32.0",
+    "alembic==1.20.1",
+    "redis==5.3.1",
+    "arq==0.28.0",
+    "pyjwt==2.15.1",
+    "argon2-cffi==25.1.0",
+    "python-multipart==0.0.34",
+    "pymupdf==2.1",
+    "prometheus-client==0.26.0",
+    "python-json-logger==4.2.0",
+    "google-genai==3.5.0",
+    "httpx==0.28.1",
+    "pyyaml==6.0.3",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.2.0",
+    "pytest-asyncio==1.5.0",
+    "ruff==0.17.5",
+    "mypy==2.4.1",
+    "types-PyYAML==6.0.12.20261113",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "ASYNC", "SIM"]
+
+[tool.mypy]
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+strict = true
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]

@@ -1,0 +1,24 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+# Env / secrets
+.env
+.env.*
+!.env.example
+# Node
+node_modules/
+dist/
+# Data / models
+storage/
+models/
+*.onnx
+*.log
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/

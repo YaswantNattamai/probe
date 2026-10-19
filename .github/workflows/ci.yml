@@ -1,0 +1,28 @@
+name: CI
+on: [push, pull_request]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: probe, POSTGRES_PASSWORD: probe, POSTGRES_DB: probe }
+        ports: ["5433:5432"]
+        options: --health-cmd "pg_isready -U probe" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+    env:
+      JWT_SECRET: ci-only-secret-not-used-anywhere-else
+      APP_ENV: test
+    defaults:
+      run: { working-directory: backend }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install -e ".[dev]"
+      - run: ruff check app tests && ruff format --check app tests
+      - run: mypy app
+      - run: pytest -q
