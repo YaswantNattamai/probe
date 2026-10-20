@@ -1,0 +1,78 @@
+"""Test setup: a dedicated Postgres database and Redis DB, fake AI providers, clean state per test.
+
+The environment variables MUST be set before anything imports `app`, because the
+engine and settings are created at import time.
+"""
+
+import os
+import tempfile
+
+os.environ.update(
+    {
+        "APP_ENV": "test",
+        "DATABASE_URL": "postgresql+asyncpg://probe:probe@localhost:5433/probe_test",
+        "REDIS_URL": "redis://localhost:6379/15",
+        "LLM_PROVIDER": "fake",
+        "STT_PROVIDER": "fake",
+        "TTS_PROVIDER": "fake",
+        "STORAGE_DIR": tempfile.mkdtemp(prefix="probe-test-"),
+    }
+)
+os.environ.setdefault("JWT_SECRET", "test-secret-test-secret-test-secret")
+
+from collections.abc import AsyncIterator  # noqa: E402
+
+import asyncpg  # noqa: E402
+import pytest  # noqa: E402
+from httpx import ASGITransport, AsyncClient  # noqa: E402
+from sqlalchemy import text  # noqa: E402
+
+from app.db import engine  # noqa: E402
+from app.main import app  # noqa: E402
+from app.models import Base  # noqa: E402
+from app.redis_client import redis  # noqa: E402
+
+
+@pytest.fixture(scope="session", autouse=True)
+async def _database() -> AsyncIterator[None]:
+    admin = await asyncpg.connect("postgresql://probe:probe@localhost:5433/probe")
+    if not await admin.fetchval("SELECT 1 FROM pg_database WHERE datname = 'probe_test'"):
+        await admin.execute("CREATE DATABASE probe_test")
+    await admin.close()
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.drop_all)
+        await conn.run_sync(Base.metadata.create_all)
+    yield
+    await engine.dispose()
+
+
+@pytest.fixture(autouse=True)
+async def _clean_state() -> None:
+    tables = ", ".join(t.name for t in Base.metadata.sorted_tables)
+    async with engine.begin() as conn:
+        await conn.execute(text(f"TRUNCATE {tables} CASCADE"))
+    await redis.flushdb()
+
+
+def make_client() -> AsyncClient:
+    return AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
+
+
+@pytest.fixture
+async def client() -> AsyncIterator[AsyncClient]:
+    async with make_client() as c:
+        yield c
+
+
+async def register(c: AsyncClient, email: str = "a@example.com") -> dict[str, str]:
+    r = await c.post("/auth/register", json={"email": email, "password": "correct-horse-1"})
+    assert r.status_code == 201, r.text
+    data: dict[str, str] = r.json()
+    return data
+
+
+@pytest.fixture
+async def user_client(client: AsyncClient) -> AsyncClient:
+    """A client that is already logged in as a@example.com."""
+    await register(client)
+    return client
