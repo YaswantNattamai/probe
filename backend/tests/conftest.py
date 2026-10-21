@@ -30,6 +30,9 @@ from sqlalchemy import text  # noqa: E402
 from app.db import engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Base  # noqa: E402
+from app.providers.fake_llm import FakeLLM  # noqa: E402
+from app.providers.registry import get_llm  # noqa: E402
+from app.providers.resilience import ResilientLLM  # noqa: E402
 from app.redis_client import redis  # noqa: E402
 
 
@@ -76,3 +79,13 @@ async def user_client(client: AsyncClient) -> AsyncClient:
     """A client that is already logged in as a@example.com."""
     await register(client)
     return client
+
+
+@pytest.fixture
+def fake_llm() -> FakeLLM:
+    """The app's FakeLLM (inside its ResilientLLM wrapper), with a clean queue per test."""
+    llm = get_llm()
+    assert isinstance(llm, ResilientLLM) and isinstance(llm.inner, FakeLLM)
+    llm.inner._queued.clear()
+    llm.inner.calls.clear()
+    return llm.inner

@@ -1,0 +1,53 @@
+"""ARQ worker. Run with:  python -m arq app.jobs.worker.WorkerSettings"""
+
+import logging
+import uuid
+from typing import Any, ClassVar
+
+from app.db import SessionLocal
+from app.engine.prompts import parse_resume_messages
+from app.jobs.queue import redis_settings
+from app.logging import configure_logging
+from app.models import Resume
+from app.providers.base import ProviderError
+from app.providers.registry import get_llm
+from app.schemas.ai import CandidateProfile
+from app.services.profiles import save_profile
+
+log = logging.getLogger(__name__)
+
+
+async def parse_resume(ctx: dict[str, Any], resume_id: str) -> str:
+    """Resume text -> structured CandidateProfile (saved as a new 'parsed' profile version)."""
+    async with SessionLocal() as db:
+        resume = await db.get(Resume, uuid.UUID(resume_id))
+        if resume is None or resume.status == "done":
+            return "skipped"  # deleted meanwhile, or a duplicate delivery
+        resume.status = "processing"
+        await db.commit()
+        try:
+            profile = await get_llm().structured(
+                parse_resume_messages(resume.extracted_text or ""), CandidateProfile
+            )
+        except ProviderError as exc:
+            log.warning("resume parse failed", extra={"resume_id": resume_id, "error": str(exc)})
+            resume.status = "failed"
+            resume.error = "The AI service could not read your resume. Please try again later."
+            await db.commit()
+            return "failed"
+        await save_profile(db, resume.user_id, profile, origin="parsed", source_resume_id=resume.id)
+        resume.status = "done"
+        await db.commit()
+        return "done"
+
+
+async def _startup(_: dict[str, Any]) -> None:
+    configure_logging()
+
+
+class WorkerSettings:
+    functions: ClassVar[list[Any]] = [parse_resume]
+    redis_settings = redis_settings()
+    on_startup = _startup
+    max_tries = 3
+    job_timeout = 120
