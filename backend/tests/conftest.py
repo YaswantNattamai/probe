@@ -34,6 +34,7 @@ from app.providers.fake_llm import FakeLLM  # noqa: E402
 from app.providers.registry import get_llm  # noqa: E402
 from app.providers.resilience import ResilientLLM  # noqa: E402
 from app.redis_client import redis  # noqa: E402
+from tests.wsclient import LiveServer  # noqa: E402
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -89,3 +90,32 @@ def fake_llm() -> FakeLLM:
     llm.inner._queued.clear()
     llm.inner.calls.clear()
     return llm.inner
+
+
+@pytest.fixture(scope="session")
+async def live_server() -> AsyncIterator[LiveServer]:
+    server = LiveServer()
+    await server.start()
+    yield server
+    await server.stop()
+
+
+async def ready_profile(c: AsyncClient) -> str:
+    """Upload the sample resume and run the parse job. Returns the resume id."""
+    from tests.helpers import RESUME_LINES, make_pdf, run_jobs
+
+    r = await c.post(
+        "/resumes", files={"file": ("cv.pdf", make_pdf(RESUME_LINES), "application/pdf")}
+    )
+    assert r.status_code == 202, r.text
+    await run_jobs()
+    resume_id: str = r.json()["id"]
+    return resume_id
+
+
+async def new_session(c: AsyncClient, **kw: object) -> dict[str, object]:
+    body = {"interview_type": "project_deep_dive", "duration_minutes": 5, **kw}
+    r = await c.post("/sessions", json=body)
+    assert r.status_code == 201, r.text
+    data: dict[str, object] = r.json()
+    return data
