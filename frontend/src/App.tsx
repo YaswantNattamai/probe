@@ -1,0 +1,54 @@
+import type { ReactNode } from 'react'
+import { BrowserRouter, Navigate, NavLink, Route, Routes } from 'react-router-dom'
+import { AuthProvider, useAuth } from './lib/auth'
+import Interview from './pages/Interview'
+import Interviews from './pages/Interviews'
+import Login from './pages/Login'
+import NewInterview from './pages/NewInterview'
+import Profile from './pages/Profile'
+
+function Protected({ children }: { children: ReactNode }) {
+  const { user, loading } = useAuth()
+  if (loading) return null
+  return user ? <>{children}</> : <Navigate to="/login" replace />
+}
+
+function Nav() {
+  const { user, logout } = useAuth()
+  if (!user) return null
+  const link = ({ isActive }: { isActive: boolean }) =>
+    `text-sm ${isActive ? 'font-semibold text-indigo-700' : 'text-slate-600'}`
+  return (
+    <header className="border-b border-slate-200 bg-white">
+      <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
+        <span className="font-semibold">Probe</span>
+        <nav className="flex items-center gap-5">
+          <NavLink to="/profile" className={link}>Profile</NavLink>
+          <NavLink to="/interviews" end className={link}>Interviews</NavLink>
+          <NavLink to="/interviews/new" className={link}>New interview</NavLink>
+          <button className="text-sm text-slate-500" onClick={logout}>Log out</button>
+        </nav>
+      </div>
+    </header>
+  )
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <Nav />
+        <main className="mx-auto max-w-4xl px-4 py-6">
+          <Routes>
+            <Route path="/login" element={<Login />} />
+            <Route path="/profile" element={<Protected><Profile /></Protected>} />
+            <Route path="/interviews" element={<Protected><Interviews /></Protected>} />
+            <Route path="/interviews/new" element={<Protected><NewInterview /></Protected>} />
+            <Route path="/interviews/:id" element={<Protected><Interview /></Protected>} />
+            <Route path="*" element={<Navigate to="/profile" replace />} />
+          </Routes>
+        </main>
+      </BrowserRouter>
+    </AuthProvider>
+  )
+}
