@@ -29,8 +29,14 @@ async def parse_resume(ctx: dict[str, Any], resume_id: str) -> str:
             profile = await get_llm().structured(
                 parse_resume_messages(resume.extracted_text or ""), CandidateProfile
             )
-        except ProviderError as exc:
-            log.warning("resume parse failed", extra={"resume_id": resume_id, "error": str(exc)})
+        except Exception as exc:  # noqa: BLE001 - any failure must reach the user, never hang
+            # ProviderError has already been retried by the provider wrapper. Anything else is
+            # a bug or misconfiguration that retrying won't fix. Either way the resume must
+            # end in a terminal state so the UI stops waiting.
+            if isinstance(exc, ProviderError):
+                log.warning("resume parse failed", extra={"resume_id": resume_id, "err": str(exc)})
+            else:
+                log.exception("resume parse crashed", extra={"resume_id": resume_id})
             resume.status = "failed"
             resume.error = "The AI service could not read your resume. Please try again later."
             await db.commit()

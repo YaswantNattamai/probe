@@ -22,10 +22,13 @@ _RETRYABLE_CODES = {408, 429, 500, 502, 503, 504}
 class GeminiLLM:
     name = "gemini"
 
-    def __init__(self, api_key: str, model: str) -> None:
+    def __init__(self, api_key: str, model: str, thinking_level: str = "minimal") -> None:
         if not api_key or not model:
             raise ValueError("GEMINI_API_KEY and LLM_MODEL must be set when LLM_PROVIDER=gemini")
         self.model = model
+        self._thinking = types.ThinkingConfig(
+            thinking_level=types.ThinkingLevel(thinking_level.upper())
+        )
         self._client = genai.Client(api_key=api_key)
 
     @staticmethod
@@ -62,6 +65,7 @@ class GeminiLLM:
             temperature=temperature,
             response_mime_type="application/json",
             response_json_schema=schema.model_json_schema(),
+            thinking_config=self._thinking,
         )
         try:
             resp = await self._client.aio.models.generate_content(
@@ -83,7 +87,10 @@ class GeminiLLM:
     ) -> AsyncIterator[str]:
         system, contents = self._split(messages)
         config = types.GenerateContentConfig(
-            system_instruction=system, temperature=temperature, max_output_tokens=max_tokens
+            system_instruction=system,
+            temperature=temperature,
+            max_output_tokens=max_tokens,
+            thinking_config=self._thinking,
         )
         usage = None
         try:

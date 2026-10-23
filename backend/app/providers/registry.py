@@ -13,7 +13,7 @@ def get_llm() -> LLMProvider:
     if s.llm_provider == "gemini":
         from app.providers.gemini_llm import GeminiLLM
 
-        return ResilientLLM(GeminiLLM(s.gemini_api_key, s.llm_model))
+        return ResilientLLM(GeminiLLM(s.gemini_api_key, s.llm_model, s.llm_thinking_level))
     from app.providers.fake_llm import FakeLLM
 
     return ResilientLLM(FakeLLM(), retries=0)

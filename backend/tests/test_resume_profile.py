@@ -87,3 +87,12 @@ async def test_parse_failure_is_reported_not_hidden(
     body = (await user_client.get(f"/resumes/{res['id']}")).json()
     assert body["status"] == "failed" and "try again" in body["error"]
     assert (await user_client.get("/profile")).status_code == 404
+
+
+async def test_unexpected_job_crash_still_ends_in_failed_state(
+    user_client: AsyncClient, fake_llm: FakeLLM
+) -> None:
+    fake_llm.queue(CandidateProfile, RuntimeError("bug or misconfiguration"))
+    res = await upload(user_client, make_pdf(RESUME_LINES))
+    await run_jobs()
+    assert (await user_client.get(f"/resumes/{res['id']}")).json()["status"] == "failed"

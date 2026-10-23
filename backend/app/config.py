@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -29,10 +29,20 @@ class Settings(BaseSettings):
     tts_provider: Literal["fake", "piper"] = "fake"
     gemini_api_key: str = ""
     llm_model: str = ""
+    # Gemini 3 models "think" before answering. Higher levels add seconds of latency, which a
+    # real-time interviewer cannot afford. See docs/DECISIONS.md (D13).
+    llm_thinking_level: Literal["minimal", "low", "medium", "high"] = "minimal"
 
     storage_dir: Path = REPO_ROOT / "storage"
     max_resume_bytes: int = 5 * 1024 * 1024
     max_resume_pages: int = 4
+
+    @model_validator(mode="after")
+    def _check_provider_config(self) -> "Settings":
+        # Fail at startup with a clear message rather than on the first request.
+        if self.llm_provider == "gemini" and not (self.gemini_api_key and self.llm_model):
+            raise ValueError("LLM_PROVIDER=gemini requires GEMINI_API_KEY and LLM_MODEL in .env")
+        return self
 
 
 @lru_cache
