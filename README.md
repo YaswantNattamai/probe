@@ -2,7 +2,7 @@
 
 A real-time AI voice mock interviewer that interviews you about **your own resume**, follows up on vague answers, and produces an evidence-backed feedback report.
 
-> Work in progress. See `docs/` for design documentation.
+> Work in progress. See `PLAN.md` for the roadmap and `docs/` for design documentation.
 
 ## Run locally (fake AI providers, no API keys needed)
 
