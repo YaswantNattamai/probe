@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app import metrics  # noqa: F401 - registers Prometheus metrics at startup
-from app.api import auth, health, resumes, sessions
+from app.api import auth, health, reports, resumes, sessions
 from app.db import engine
 from app.errors import install_error_handlers
 from app.jobs.queue import close_queue
@@ -30,4 +30,5 @@ app.include_router(health.router)
 app.include_router(auth.router)
 app.include_router(resumes.router)
 app.include_router(sessions.router)
+app.include_router(reports.router)
 app.include_router(gateway.router)

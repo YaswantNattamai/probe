@@ -71,7 +71,8 @@ async def test_full_interview_follow_up_next_topic_and_wrap_up(
 
     await ws.send({"type": "user.text", "text": COMPLETE, "client_turn_id": uuid.uuid4().hex})
     final = await ws.until("session.ended")
-    assert final[-1] == {"type": "session.ended", "reason": "completed", "report_id": None}
+    assert final[-1]["type"] == "session.ended" and final[-1]["reason"] == "completed"
+    assert isinstance(final[-1]["report_id"], str)
     assert await ws.closed_code() == 1000
 
     turns = await turns_of(sid)

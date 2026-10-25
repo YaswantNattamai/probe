@@ -23,6 +23,7 @@ from app.schemas.ai import (
     PlanTopic,
     Project,
 )
+from app.schemas.report import DimensionJudgement, SayItBetterDraft, TopicJudgement
 
 TEXT = "text"
 
@@ -37,6 +38,8 @@ class FakeLLM:
             CandidateProfile.__name__: _fake_profile,
             InterviewPlan.__name__: _fake_plan,
             AnswerAssessment.__name__: _fake_assessment,
+            TopicJudgement.__name__: _fake_topic_judgement,
+            SayItBetterDraft.__name__: _fake_say_it_better,
         }
         self.calls: list[tuple[str, list[Message]]] = []
 
@@ -266,6 +269,47 @@ def _fake_assessment(messages: list[Message]) -> AnswerAssessment:
         evidence_quotes=[first_sentence],
         confidence=0.7,
     )
+
+
+def _first_sentence(text: str) -> str:
+    return re.split(r"(?<=[.!?])\s+", text.strip())[0] if text.strip() else ""
+
+
+def _fake_topic_judgement(messages: list[Message]) -> TopicJudgement:
+    convo = extract_untrusted(messages, "topic_transcript")
+    answers = [
+        ln.removeprefix("Candidate: ") for ln in convo.splitlines() if ln.startswith("Candidate: ")
+    ]
+    text = " ".join(answers)
+    words = len(text.split())
+    quote = _first_sentence(answers[0]) if answers else ""
+    base = 1 if words < 10 else 2 if words < 30 else 3 if words < 60 else 4
+    lowered = text.lower()
+
+    def dim(score: int, why: str) -> DimensionJudgement:
+        return DimensionJudgement(
+            score=max(1, min(5, score)), evidence_quotes=[quote], justification=why
+        )
+
+    return TopicJudgement(
+        clarity=dim(base, "Length-based heuristic (fake judge)."),
+        depth=dim(base + ("because" in lowered), "Explains why where 'because' appears."),
+        ownership=dim(base + (" i " in f" {lowered} "), "Uses first person."),
+        impact=dim(
+            base + bool(re.search(r"\d|users|reduced|increased", lowered)), "Mentions results."
+        ),
+        structure=dim(base, "Length-based heuristic (fake judge)."),
+    )
+
+
+def _fake_say_it_better(messages: list[Message]) -> SayItBetterDraft:
+    answer = extract_untrusted(messages, "original_answer")
+    params = extract_task_input(messages)
+    missing = list(params.get("missing_probe_targets", []))
+    opening = _first_sentence(answer)
+    rewrite = f"{opening} The key decision I made was [your decision and why]. "
+    rewrite += "As a result, [measurable result such as users or latency]."
+    return SayItBetterDraft(missing=missing or ["specific details"], improved_answer=rewrite)
 
 
 def _fake_line(messages: list[Message]) -> str:

@@ -192,3 +192,61 @@ def phrasing_messages(
         + untrusted("recent_conversation", convo)
     )
     return [Message("system", system), Message("user", user)]
+
+
+# --- 5. Report: per-topic rubric scoring --------------------------------------------------
+
+
+def topic_scoring_messages(
+    rubric_text: str, topic: PlanTopic, transcript: list[tuple[str, str]]
+) -> list[Message]:
+    system = (
+        "You are a fair, experienced interviewer scoring a candidate's spoken answers on one "
+        "interview topic against a fixed rubric. Score each dimension 1-5 by choosing the anchor "
+        "that best matches. Judge only the candidate's words, never the interviewer's. Spoken "
+        "answers come from speech-to-text: ignore filler words and transcription noise. For "
+        "behavioural topics, judge structure as STAR. Every evidence quote MUST be an exact, "
+        "verbatim substring of the candidate's answers.\n\nRUBRIC:\n"
+        + rubric_text
+        + "\n\n"
+        + DATA_RULES
+    )
+    params = {"topic": topic.title, "topic_kind": topic.kind, "probe_targets": topic.probe_targets}
+    convo = "\n".join(f"{speaker}: {text}" for speaker, text in transcript)
+    user = "Score the candidate on this topic.\n\n" + task_input(params) + "\n\n"
+    user += untrusted("topic_transcript", convo)
+    return [Message("system", system), Message("user", user)]
+
+
+# --- 6. Report: "say it better" rewrite ---------------------------------------------------
+
+
+def say_it_better_messages(
+    question: str,
+    answer: str,
+    missing_targets: list[str],
+    profile: CandidateProfile,
+    rejected_claims: list[str] | None = None,
+) -> list[Message]:
+    system = (
+        "You are an interview coach. Rewrite the candidate's spoken answer into a stronger one "
+        "they could say out loud in about 45-75 seconds: problem, then approach and their own "
+        "decisions, then result. STRICT RULE: use ONLY facts that appear in the candidate's "
+        "answer or their profile. Never invent numbers, metrics, users, technologies, employers "
+        "or outcomes. When a strong answer needs a specific the candidate never gave, write a "
+        "placeholder in square brackets, e.g. [number of users] or [latency before and after]. "
+        "Speak in first person, plain sentences, no lists or markdown. " + DATA_RULES
+    )
+    params: dict[str, Any] = {"question": question, "missing_probe_targets": missing_targets}
+    if rejected_claims:
+        params["previous_attempt_invented"] = rejected_claims
+        params["fix"] = "Remove these or replace them with [placeholders]."
+    user = (
+        "Rewrite the answer.\n\n"
+        + task_input(params)
+        + "\n\n"
+        + untrusted("original_answer", answer)
+        + "\n\n"
+        + untrusted("candidate_profile", profile.model_dump_json())
+    )
+    return [Message("system", system), Message("user", user)]

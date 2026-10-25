@@ -38,6 +38,7 @@ from app.providers.base import ProviderError
 from app.providers.registry import get_llm
 from app.security import decode_token
 from app.services.locks import redis_lock
+from app.services.reports import request_report
 from app.ws import protocol as p
 
 router = APIRouter()
@@ -219,13 +220,13 @@ class InterviewConnection:
             return await self._resume(state)
         elif kind == "end":
             await self.engine.end(state)
-            self.send(p.out_ended("candidate_ended", None))
+            await self._ended("candidate_ended")
             return True
         elif kind == "time_up":
             line = await self.engine.time_up(state)
             if line is not None:
                 self._emit(line)
-                self.send(p.out_ended("time_up", None))
+                await self._ended("time_up")
                 return True
         return False
 
@@ -281,8 +282,16 @@ class InterviewConnection:
             return False  # duplicate delivery of an already-processed answer
         self._emit(line)
         if line.ended:
-            self.send(p.out_ended("completed", None))
+            await self._ended("completed")
         return line.ended
+
+    async def _ended(self, reason: str) -> None:
+        """Every ending requests the feedback report, so the client can follow its progress."""
+        async with SessionLocal() as db:
+            session = await db.get(InterviewSession, uuid.UUID(self.session_id))
+            assert session is not None
+            report = await request_report(db, session)
+        self.send(p.out_ended(reason, str(report.id)))
 
     def _emit(self, line: InterviewerLine) -> None:
         self.send(p.out_speaking_start(line.utterance_id))

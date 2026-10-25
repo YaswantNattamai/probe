@@ -1,0 +1,45 @@
+# Scoring rubric for spoken interview answers (1-5 per dimension).
+# The anchors are sent to the LLM judge verbatim. Changing them changes scores:
+# re-run the eval (eval/run_eval.py) after any edit.
+version: 1
+dimensions:
+  clarity:
+    question: Was the answer easy to follow?
+    anchors:
+      1: Incoherent or contradictory; the listener cannot tell what was built or why.
+      2: Hard to follow; jumps between ideas, heavy jargon without explanation, key points buried.
+      3: Understandable with effort; main point is there but wanders or repeats itself.
+      4: Clear and mostly concise; a listener can repeat back the main point.
+      5: Crisp and well-paced; every sentence adds information and the main point lands immediately.
+  depth:
+    question: Did the candidate go beyond surface level?
+    anchors:
+      1: Only names technologies or restates the question; no explanation of how anything works.
+      2: Describes what was used but not how or why; generic statements that fit any project.
+      3: Explains how at least one part works, with some specifics, but no trade-offs or limits.
+      4: Explains how and why, including at least one trade-off, alternative or limitation.
+      5: Shows real understanding; trade-offs, failure modes and what they would change, with specifics.
+  ownership:
+    question: Did they explain THEIR decisions, not just what "we" did?
+    anchors:
+      1: No indication of personal contribution; entirely "we" or the team/tool did it.
+      2: Personal role vague ("I worked on the backend") with no decisions attributed to them.
+      3: Names their own part of the work but not the decisions they made in it.
+      4: Clearly states decisions they made and why.
+      5: Clearly owns decisions, including mistakes, what they learned, and how they influenced others.
+  impact:
+    question: Did they mention users, results or metrics?
+    anchors:
+      1: No mention of who used it or what changed.
+      2: Vague outcome ("it worked well", "people liked it") with no specifics.
+      3: Names the users or the outcome, but without any measure.
+      4: Gives a concrete result or metric (numbers, users, time saved) for the main outcome.
+      5: Quantified impact with context (baseline, how it was measured) and why it mattered.
+  structure:
+    question: Problem -> approach -> result (STAR for behavioural answers)?
+    anchors:
+      1: No discernible structure; fragments in random order.
+      2: Some elements present but out of order or mostly missing (e.g. only the approach).
+      3: Two of problem/approach/result (or most of STAR) present in a sensible order.
+      4: Problem, approach and result all present in a logical order (full STAR for behavioural).
+      5: Tight structure with clear transitions; the listener always knows which part they are in.

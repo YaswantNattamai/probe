@@ -16,21 +16,21 @@ MAX_ATTEMPTS = 2
 _WS = re.compile(r"\s+")
 
 
-def _norm(text: str) -> str:
+def normalize(text: str) -> str:
     """Case- and whitespace-insensitive form. Wording must still match exactly."""
     return _WS.sub(" ", text).strip().lower()
 
 
 def invalid_quotes(assessment: AnswerAssessment, answer: str) -> list[str]:
-    haystack = _norm(answer)
-    return [q for q in assessment.evidence_quotes if _norm(q.strip("\"'")) not in haystack]
+    haystack = normalize(answer)
+    return [q for q in assessment.evidence_quotes if normalize(q.strip("\"'")) not in haystack]
 
 
 def _reconcile_targets(a: AnswerAssessment, targets: list[str]) -> AnswerAssessment:
     """Keep only real probe targets and derive `missing` deterministically from `covered`."""
-    by_norm = {_norm(t): t for t in targets}
+    by_norm = {normalize(t): t for t in targets}
     covered = list(
-        dict.fromkeys(by_norm[n] for n in map(_norm, a.covered_probe_targets) if n in by_norm)
+        dict.fromkeys(by_norm[n] for n in map(normalize, a.covered_probe_targets) if n in by_norm)
     )
     missing = [t for t in targets if t not in covered]
     return a.model_copy(update={"covered_probe_targets": covered, "missing_probe_targets": missing})

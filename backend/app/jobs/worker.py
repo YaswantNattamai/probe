@@ -13,6 +13,7 @@ from app.providers.base import ProviderError
 from app.providers.registry import get_llm
 from app.schemas.ai import CandidateProfile
 from app.services.profiles import save_profile
+from app.services.reports import generate_report as build_report
 
 log = logging.getLogger(__name__)
 
@@ -47,13 +48,18 @@ async def parse_resume(ctx: dict[str, Any], resume_id: str) -> str:
         return "done"
 
 
+async def generate_report(ctx: dict[str, Any], report_id: str) -> str:
+    """Score the interview, compute delivery metrics and write "say it better" rewrites."""
+    return await build_report(uuid.UUID(report_id))
+
+
 async def _startup(_: dict[str, Any]) -> None:
     configure_logging()
 
 
 class WorkerSettings:
-    functions: ClassVar[list[Any]] = [parse_resume]
+    functions: ClassVar[list[Any]] = [parse_resume, generate_report]
     redis_settings = redis_settings()
     on_startup = _startup
     max_tries = 3
-    job_timeout = 120
+    job_timeout = 300
