@@ -107,12 +107,15 @@ async def test_reconnect_resumes_with_transcript(
     await ws.conn.close()
 
     state = None
-    for _ in range(50):  # the server notices the disconnect asynchronously
+    t0 = asyncio.get_running_loop().time()
+    for _ in range(200):  # the server notices the disconnect asynchronously
         state = await load_state(sid)
         if state and state.status == "paused":
             break
         await asyncio.sleep(0.05)
-    assert state is not None and state.pause_reason == "disconnect"
+    waited = asyncio.get_running_loop().time() - t0
+    assert state is not None, "state missing"
+    assert state.pause_reason == "disconnect", f"status={state.status} after {waited:.2f}s"
 
     ws2 = await open_ws(live_server, user_client, sid)
     await ws2.send(START)

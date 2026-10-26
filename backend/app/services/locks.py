@@ -34,4 +34,5 @@ async def redis_lock(name: str, ttl_ms: int = 60_000, wait_s: float = 30.0) -> A
     try:
         yield
     finally:
-        await redis.eval(_RELEASE, 1, key, token)  # type: ignore[misc]
+        # Shielded so a cancellation arriving now can't leave the lock held until TTL expiry.
+        await asyncio.shield(redis.eval(_RELEASE, 1, key, token))  # type: ignore[arg-type]

@@ -47,6 +47,7 @@ log = logging.getLogger(__name__)
 HEARTBEAT_TIMEOUT_S = 45.0  # the client pings every 15 s
 TIMER_INTERVAL_S = 5.0
 _CLOSE = object()
+_BACKGROUND: set[asyncio.Task[None]] = set()
 
 # Close codes (4000-4999 are application-defined).
 CLOSE_UNAUTHORIZED = 4401
@@ -111,10 +112,18 @@ class InterviewConnection:
                 if not t.cancelled() and t.exception() is not None:
                     log.error("ws task failed", exc_info=t.exception())
         finally:
-            for t in tasks:
-                t.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
-            await self._on_disconnect()
+            # The server may cancel this handler when the client disconnects. Cleanup runs as
+            # its own task, shielded, so a cancellation can't skip the auto-pause.
+            cleanup = asyncio.create_task(self._shutdown(tasks))
+            _BACKGROUND.add(cleanup)  # strong ref: the loop only keeps weak refs to tasks
+            cleanup.add_done_callback(_BACKGROUND.discard)
+            await asyncio.shield(cleanup)
+
+    async def _shutdown(self, tasks: list[asyncio.Task[None]]) -> None:
+        for t in tasks:
+            t.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        await self._on_disconnect()
 
     def send(self, msg: dict[str, Any]) -> None:
         self.outbox.put_nowait(msg)
