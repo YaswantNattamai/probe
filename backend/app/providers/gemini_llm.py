@@ -7,6 +7,7 @@ API used:
 - response.usage_metadata.{prompt_token_count, candidates_token_count, thoughts_token_count}
 """
 
+import re
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -52,8 +53,15 @@ class GeminiLLM:
         record_usage(usage.prompt_token_count or 0, output)
 
     def _error(self, exc: errors.APIError) -> ProviderError:
+        retry_after = None
+        if exc.code == 429:  # the API says how long to back off, e.g. "Please retry in 22.1s"
+            m = re.search(r"retry in ([\d.]+)s", str(exc))
+            retry_after = float(m.group(1)) if m else None
         return ProviderError(
-            self.name, f"API error {exc.code}: {exc}", retryable=exc.code in _RETRYABLE_CODES
+            self.name,
+            f"API error {exc.code}: {exc}",
+            retryable=exc.code in _RETRYABLE_CODES,
+            retry_after_s=retry_after,
         )
 
     async def structured(

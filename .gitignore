@@ -22,3 +22,5 @@ models/
 .DS_Store
 Thumbs.db
 .vscode/
+eval/results/*.log
+eval/results/latest.json

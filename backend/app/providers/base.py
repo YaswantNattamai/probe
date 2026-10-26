@@ -30,10 +30,13 @@ class TranscriptEvent:
 class ProviderError(Exception):
     """Raised by every provider. `retryable` marks transient failures (timeouts, 429, 5xx)."""
 
-    def __init__(self, provider: str, message: str, *, retryable: bool) -> None:
+    def __init__(
+        self, provider: str, message: str, *, retryable: bool, retry_after_s: float | None = None
+    ) -> None:
         super().__init__(f"{provider}: {message}")
         self.provider = provider
         self.retryable = retryable
+        self.retry_after_s = retry_after_s  # server-suggested wait (e.g. 429 rate limiting)
 
 
 class LLMProvider(Protocol):

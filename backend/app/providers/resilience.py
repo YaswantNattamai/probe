@@ -31,6 +31,7 @@ async def with_retries[R](
     operation: str,
     timeout_s: float,
     retries: int,
+    max_retry_after_s: float = 10.0,
 ) -> R:
     for attempt in range(retries + 1):
         start = time.perf_counter()
@@ -49,8 +50,19 @@ async def with_retries[R](
         PROVIDER_ERRORS.labels(provider, operation).inc()
         if not err.retryable or attempt == retries:
             raise err
-        await asyncio.sleep(backoff_delay(attempt))
+        await asyncio.sleep(_wait_s(err, attempt, max_retry_after_s))
     raise AssertionError("unreachable")
+
+
+def _wait_s(err: ProviderError, attempt: int, max_retry_after_s: float) -> float:
+    """Honour a server-suggested delay (429) if it fits the caller's patience, else back off.
+    Live interviews keep the cap low: waiting 30 s silently is worse than pausing with a
+    clear message, which is what happens when retries run out."""
+    if err.retry_after_s is not None:
+        if err.retry_after_s > max_retry_after_s:
+            raise err
+        return err.retry_after_s + random.uniform(0, 0.5)
+    return backoff_delay(attempt)
 
 
 class ResilientLLM:
@@ -62,6 +74,7 @@ class ResilientLLM:
         first_token_timeout_s: float = 8.0,
         idle_timeout_s: float = 8.0,
         retries: int = 2,
+        max_retry_after_s: float = 10.0,
     ) -> None:
         self.inner = inner
         self.name = inner.name
@@ -69,6 +82,7 @@ class ResilientLLM:
         self.first_token_timeout_s = first_token_timeout_s
         self.idle_timeout_s = idle_timeout_s
         self.retries = retries
+        self.max_retry_after_s = max_retry_after_s
 
     async def structured(
         self, messages: list[Message], schema: type[T], *, temperature: float = 0.2
@@ -79,6 +93,7 @@ class ResilientLLM:
             operation=f"structured:{schema.__name__}",
             timeout_s=self.structured_timeout_s,
             retries=self.retries,
+            max_retry_after_s=self.max_retry_after_s,
         )
 
     async def stream_text(
@@ -114,7 +129,10 @@ class ResilientLLM:
                     if isinstance(exc, ProviderError):
                         raise
                     raise ProviderError(self.name, "stream timed out", retryable=True) from exc
-                await asyncio.sleep(backoff_delay(attempt))
+                if isinstance(exc, ProviderError):
+                    await asyncio.sleep(_wait_s(exc, attempt, self.max_retry_after_s))
+                else:
+                    await asyncio.sleep(backoff_delay(attempt))
             finally:
                 await _aclose(stream)
 

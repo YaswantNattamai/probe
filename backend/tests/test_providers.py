@@ -79,3 +79,21 @@ async def test_usage_tracking_is_isolated_between_tasks() -> None:
 
 def test_backoff_is_bounded() -> None:
     assert all(0 <= backoff_delay(a) <= 4.0 for a in range(10))
+
+
+async def test_rate_limit_waits_for_server_suggested_delay() -> None:
+    fake = FakeLLM()
+    fake.queue(
+        AnswerAssessment, ProviderError("fake", "429", retryable=True, retry_after_s=0.05), OK
+    )
+    start = asyncio.get_running_loop().time()
+    await ResilientLLM(fake, retries=1).structured(MSGS, AnswerAssessment)
+    assert asyncio.get_running_loop().time() - start >= 0.05
+
+
+async def test_rate_limit_longer_than_caller_patience_fails_fast() -> None:
+    fake = FakeLLM()
+    fake.queue(AnswerAssessment, ProviderError("fake", "429", retryable=True, retry_after_s=30), OK)
+    with pytest.raises(ProviderError):
+        await ResilientLLM(fake, retries=3, max_retry_after_s=10).structured(MSGS, AnswerAssessment)
+    assert len(fake.calls) == 1

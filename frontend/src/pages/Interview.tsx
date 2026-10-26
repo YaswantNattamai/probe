@@ -114,7 +114,9 @@ export default function Interview() {
           <p className="font-medium">
             Interview finished{ended === 'time_up' ? ' (time is up)' : ''}.
           </p>
-          <Link className="text-sm text-indigo-700" to="/interviews">Back to your interviews</Link>
+          <Link className="text-sm font-medium text-indigo-700" to={`/interviews/${id}/report`}>
+            See your feedback report →
+          </Link>
         </Card>
       ) : (
         <form onSubmit={submit} className="flex gap-3">

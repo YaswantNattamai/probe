@@ -34,6 +34,9 @@ export default function Interviews() {
               {(s.status === 'ready' || s.status === 'active') && (
                 <Link className="text-indigo-700" to={`/interviews/${s.id}`}>Continue</Link>
               )}
+              {s.status === 'ended' && (
+                <Link className="text-indigo-700" to={`/interviews/${s.id}/report`}>Report</Link>
+              )}
             </div>
           </li>
         ))}
