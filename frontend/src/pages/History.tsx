@@ -113,7 +113,7 @@ export default function History() {
           <table className="w-full text-sm">
             <thead className="text-left text-slate-500">
               <tr>
-                <th className="py-2">#</th><th>Date</th><th>Type</th>
+                <th className="py-2 pr-4">#</th><th className="pr-4">Date</th><th>Type</th>
                 {DIMENSIONS.map((d) => <th key={d} className="text-right">{SERIES_LABEL[d]}</th>)}
                 <th className="text-right">Overall</th><th />
               </tr>
@@ -121,8 +121,8 @@ export default function History() {
             <tbody className="tabular-nums">
               {data.points.map((p, i) => (
                 <tr key={p.report_id} className="border-t border-slate-100">
-                  <td className="py-2">{i + 1}</td>
-                  <td>{new Date(p.date).toLocaleDateString()}</td>
+                  <td className="py-2 pr-4">{i + 1}</td>
+                  <td className="pr-4">{new Date(p.date).toLocaleDateString()}</td>
                   <td>{INTERVIEW_TYPES[p.interview_type]}</td>
                   {DIMENSIONS.map((d) => <td key={d} className="text-right">{p.overall[d] ?? '–'}</td>)}
                   <td className="text-right font-medium">{p.overall_score ?? '–'}</td>
