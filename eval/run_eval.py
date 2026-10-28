@@ -168,8 +168,8 @@ def summarise(all_results: list[dict[str, Any]]) -> dict[str, Any]:
 
 async def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--min-accuracy", type=float, default=0.70)
-    ap.add_argument("--max-mae", type=float, default=1.0)
+    ap.add_argument("--min-accuracy", type=float, default=0.80)
+    ap.add_argument("--max-mae", type=float, default=0.60)
     ap.add_argument("--concurrency", type=int, default=3)
     ap.add_argument("--rpm", type=int, default=14, help="requests/minute cap (free tier: 15)")
     ap.add_argument("--only", help="comma-separated item ids")
