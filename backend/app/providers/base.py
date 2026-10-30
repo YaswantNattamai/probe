@@ -52,15 +52,24 @@ class LLMProvider(Protocol):
 
 
 class STTProvider(Protocol):
+    """`audio` yields 16 kHz mono PCM16 chunks; an empty chunk (b"") marks the end of an
+    utterance and must produce exactly one final TranscriptEvent. `vocabulary` (project names,
+    skills) biases recognition towards terms from the candidate's resume."""
+
     name: str
 
-    def stream(self, audio: AsyncIterator[bytes]) -> AsyncIterator[TranscriptEvent]: ...
+    def stream(
+        self, audio: AsyncIterator[bytes], vocabulary: list[str] | None = None
+    ) -> AsyncIterator[TranscriptEvent]: ...
 
 
 class TTSProvider(Protocol):
-    name: str
+    """Yields mono PCM16 chunks at `sample_rate` for one sentence of text."""
 
-    def stream(self, text: str, voice: str) -> AsyncIterator[bytes]: ...
+    name: str
+    sample_rate: int
+
+    def stream(self, text: str, voice: str = "default") -> AsyncIterator[bytes]: ...
 
 
 # --- Token usage accounting -------------------------------------------------------------

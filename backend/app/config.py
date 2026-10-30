@@ -33,6 +33,13 @@ class Settings(BaseSettings):
     # real-time interviewer cannot afford. See docs/DECISIONS.md (D13).
     llm_thinking_level: Literal["minimal", "low", "medium", "high"] = "minimal"
 
+    # Local speech (DECISIONS D20). "auto" uses the GPU when CUDA is available, else CPU.
+    stt_model: str = "distil-small.en"
+    stt_cpu_model: str = "base.en"
+    stt_device: Literal["auto", "cuda", "cpu"] = "auto"
+    tts_voice: Path = REPO_ROOT / "models" / "piper" / "en_US-lessac-medium.onnx"
+    models_dir: Path = REPO_ROOT / "models"
+
     storage_dir: Path = REPO_ROOT / "storage"
     max_resume_bytes: int = 5 * 1024 * 1024
     max_resume_pages: int = 4

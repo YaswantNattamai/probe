@@ -3,8 +3,9 @@
 from functools import lru_cache
 
 from app.config import get_settings
-from app.providers.base import LLMProvider
+from app.providers.base import LLMProvider, STTProvider, TTSProvider
 from app.providers.resilience import ResilientLLM
+from app.voice.vad import VAD, EnergyVAD
 
 
 def build_llm(*, retries: int = 2, max_retry_after_s: float = 10.0) -> ResilientLLM:
@@ -23,3 +24,36 @@ def build_llm(*, retries: int = 2, max_retry_after_s: float = 10.0) -> Resilient
 @lru_cache
 def get_llm() -> LLMProvider:
     return build_llm()
+
+
+@lru_cache
+def get_stt() -> STTProvider:
+    s = get_settings()
+    if s.stt_provider == "whisper":
+        from app.providers.whisper_stt import WhisperSTT
+
+        return WhisperSTT(s.stt_model, s.stt_cpu_model, s.stt_device, s.models_dir / "whisper")
+    from app.providers.fake_speech import FakeSTT
+
+    return FakeSTT()
+
+
+@lru_cache
+def get_tts() -> TTSProvider:
+    s = get_settings()
+    if s.tts_provider == "piper":
+        from app.providers.piper_tts import PiperTTS
+
+        return PiperTTS(s.tts_voice)
+    from app.providers.fake_speech import FakeTTS
+
+    return FakeTTS()
+
+
+def make_vad() -> VAD:
+    """One VAD per connection: Silero keeps streaming state."""
+    if get_settings().stt_provider == "whisper":
+        from app.voice.vad import SileroVAD
+
+        return SileroVAD()
+    return EnergyVAD()
