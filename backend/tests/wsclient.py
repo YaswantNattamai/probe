@@ -37,14 +37,21 @@ class WS:
     def __init__(self, conn: ClientConnection) -> None:
         self.conn = conn
         self.events: list[dict[str, Any]] = []
+        self.audio: list[bytes] = []
 
     async def send(self, msg: dict[str, Any] | str) -> None:
         await self.conn.send(msg if isinstance(msg, str) else json.dumps(msg))
 
     async def recv(self, timeout: float = 5.0) -> dict[str, Any]:
-        msg: dict[str, Any] = json.loads(await asyncio.wait_for(self.conn.recv(), timeout))
-        self.events.append(msg)
-        return msg
+        """Next JSON event. Binary audio frames are collected in `self.audio` on the way."""
+        while True:
+            raw = await asyncio.wait_for(self.conn.recv(), timeout)
+            if isinstance(raw, bytes):
+                self.audio.append(raw)
+                continue
+            msg: dict[str, Any] = json.loads(raw)
+            self.events.append(msg)
+            return msg
 
     async def until(self, *types: str, timeout: float = 10.0) -> list[dict[str, Any]]:
         """Receive until an event of one of `types` arrives; return everything received."""
@@ -74,6 +81,25 @@ async def open_ws(server: LiveServer, client: AsyncClient, session_id: str) -> W
     return await open_ws_with_token(server, session_id, token)
 
 
+OPEN_SOCKETS: list[WS] = []  # closed automatically after each test (conftest)
+
+
 async def open_ws_with_token(server: LiveServer, session_id: str, token: str) -> WS:
     url = f"ws://127.0.0.1:{server.port}/ws/interview/{session_id}?token={token}"
-    return WS(await connect(url, proxy=None))
+    ws = WS(await connect(url, proxy=None))
+    OPEN_SOCKETS.append(ws)
+    return ws
+
+
+async def close_all_sockets() -> None:
+    while OPEN_SOCKETS:
+        await OPEN_SOCKETS.pop().conn.close()
+
+
+def said(events: list[dict[str, Any]]) -> list[str]:
+    """Interviewer utterances, each joined from its sentence-by-sentence captions."""
+    by_id: dict[str, list[str]] = {}
+    for e in events:
+        if e["type"] == "interviewer.text":
+            by_id.setdefault(e["utterance_id"], []).append(e["text"])
+    return [" ".join(parts) for parts in by_id.values()]

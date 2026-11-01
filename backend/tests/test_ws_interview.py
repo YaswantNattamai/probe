@@ -2,6 +2,7 @@
 
 import asyncio
 import uuid
+from collections.abc import AsyncIterator
 
 import pytest
 from httpx import AsyncClient
@@ -16,7 +17,7 @@ from app.schemas.ai import AnswerAssessment
 from app.security import create_token
 from app.ws import gateway
 from tests.conftest import make_client, new_session, ready_profile, register
-from tests.wsclient import WS, LiveServer, open_ws, open_ws_with_token
+from tests.wsclient import WS, LiveServer, open_ws, open_ws_with_token, said
 
 VAGUE = "It was a nice project and I worked on it."
 COMPLETE = (
@@ -40,12 +41,15 @@ async def turns_of(session_id: str) -> list[Turn]:
 
 
 @pytest.fixture
-async def interview(user_client: AsyncClient, live_server: LiveServer) -> tuple[str, WS]:
+async def interview(
+    user_client: AsyncClient, live_server: LiveServer
+) -> AsyncIterator[tuple[str, WS]]:
     await ready_profile(user_client)
     session = await new_session(user_client)
     ws = await open_ws(live_server, user_client, str(session["id"]))
     await ws.send(START)
-    return str(session["id"]), ws
+    yield str(session["id"]), ws
+    await ws.conn.close()
 
 
 async def test_full_interview_follow_up_next_topic_and_wrap_up(
@@ -53,21 +57,18 @@ async def test_full_interview_follow_up_next_topic_and_wrap_up(
 ) -> None:
     sid, ws = interview
     opening = await ws.until("interviewer.speaking.end")
-    assert types(opening) == [
-        "session.ready",
-        "interviewer.thinking",
-        "interviewer.speaking.start",
-        "interviewer.text",
-        "interviewer.speaking.end",
-    ]
-    assert "SketchGuess" in opening[3]["text"]  # type: ignore[operator]
+    kinds = types(opening)
+    assert kinds[:3] == ["session.ready", "interviewer.thinking", "interviewer.speaking.start"]
+    assert kinds[-1] == "interviewer.speaking.end"
+    assert set(kinds[3:-1]) == {"interviewer.text"}  # one caption per sentence
+    assert "SketchGuess" in said(opening)[0]
 
     follow_up = await ws.answer(VAGUE)
     assert types(follow_up)[:2] == ["transcript.final", "interviewer.thinking"]
-    assert "deeper" in follow_up[-2]["text"]  # type: ignore[operator]
+    assert "deeper" in said(follow_up)[0]
 
     next_topic = await ws.answer(COMPLETE)
-    assert "LibraryBot" in next_topic[-2]["text"]  # type: ignore[operator]
+    assert "LibraryBot" in said(next_topic)[0]
 
     await ws.send({"type": "user.text", "text": COMPLETE, "client_turn_id": uuid.uuid4().hex})
     final = await ws.until("session.ended")

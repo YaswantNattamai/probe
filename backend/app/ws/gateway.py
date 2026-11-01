@@ -1,15 +1,19 @@
 """WebSocket gateway: /ws/interview/{session_id}?token=<ws token>
 
-Per connection, four tasks cooperate through queues:
-  receive_loop - reads frames, validates them, answers pings, forwards events to `inbox`
+Per connection, cooperating tasks connected by queues:
+  receive_loop - reads frames, validates JSON, answers pings, feeds mic audio to the voice
+                 input, forwards events to `inbox`
   engine_loop  - the ONLY task that changes interview state; processes `inbox` events one
                  at a time under the per-session Redis lock
   timer_loop   - sends session.timer every few seconds and raises `time_up`
-  send_loop    - the only writer to the socket (drains `outbox`)
-When any task finishes (disconnect, end, error), the others are cancelled and the session
-is auto-paused so the clock doesn't run while the candidate is away.
+  send_loop    - the only writer to the socket (drains `outbox`, drops stale partials)
+  voice_task   - voice mode only: streaming STT -> final answers into `inbox` (ws/voice.py)
+Each interviewer utterance is delivered by two more tasks, `llm_task` (sentences from the
+LLM) and `tts_task` (captions + audio), linked by a queue so sentence N is synthesised while
+the LLM writes sentence N+1. Both are cancellable (barge-in, M4).
 
-Voice mode (M3) adds STT/LLM/TTS tasks to this pipeline.
+When any connection task finishes (disconnect, end, error), the others are cancelled and
+the session is auto-paused so the clock doesn't run while the candidate is away.
 """
 
 import asyncio
@@ -18,6 +22,7 @@ import json
 import logging
 import time
 import uuid
+from dataclasses import dataclass
 from typing import Any
 
 import jwt
@@ -30,24 +35,31 @@ from app.engine.interview import (
     InterviewEngine,
     InterviewerLine,
     InterviewState,
+    Utterance,
     load_state,
     save_state,
 )
-from app.models import InterviewSession, Turn
-from app.providers.base import ProviderError
-from app.providers.registry import get_llm
+from app.models import CandidateProfile, InterviewSession, Turn
+from app.providers.base import ProviderError, TTSProvider
+from app.providers.registry import get_llm, get_tts
+from app.schemas.ai import CandidateProfile as ProfileSchema
 from app.security import decode_token
 from app.services.locks import redis_lock
 from app.services.reports import request_report
+from app.voice.latency import TurnTiming, record_latency
 from app.ws import protocol as p
+from app.ws.voice import VoiceInput, new_turn_id
 
 router = APIRouter()
 log = logging.getLogger(__name__)
 
 HEARTBEAT_TIMEOUT_S = 45.0  # the client pings every 15 s
 TIMER_INTERVAL_S = 5.0
+MAX_QUEUED_PARTIALS = 20  # backpressure: beyond this many queued messages, partials are dropped
 _CLOSE = object()
 _BACKGROUND: set[asyncio.Task[None]] = set()
+# Live connections in this process: used for the task-leak check and graceful shutdown.
+ACTIVE_CONNECTIONS: set["InterviewConnection"] = set()
 
 # Close codes (4000-4999 are application-defined).
 CLOSE_UNAUTHORIZED = 4401
@@ -89,6 +101,14 @@ async def _reject(ws: WebSocket, code: int, err: str, message: str) -> None:
     await ws.close(code)
 
 
+@dataclass(frozen=True)
+class AnswerIn:
+    text: str
+    key: str  # idempotency key
+    started_at: float  # wall clock, for the stored turn
+    timing: TurnTiming
+
+
 class InterviewConnection:
     def __init__(self, ws: WebSocket, session_id: str) -> None:
         self.ws = ws
@@ -98,34 +118,42 @@ class InterviewConnection:
         self.inbox: asyncio.Queue[tuple[str, Any]] = asyncio.Queue()
         self.started = False
         self.time_up_sent = False
+        self.mode = "text"
+        self.voice: VoiceInput | None = None
+        self.tts: TTSProvider | None = None
+        self.tasks: list[asyncio.Task[None]] = []
 
     async def run(self) -> None:
-        tasks = [
+        ACTIVE_CONNECTIONS.add(self)
+        self.tasks = [
             asyncio.create_task(self.receive_loop(), name="receive_loop"),
             asyncio.create_task(self.engine_loop(), name="engine_loop"),
             asyncio.create_task(self.timer_loop(), name="timer_loop"),
             asyncio.create_task(self.send_loop(), name="send_loop"),
         ]
         try:
-            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            done, _ = await asyncio.wait(self.tasks, return_when=asyncio.FIRST_COMPLETED)
             for t in done:
                 if not t.cancelled() and t.exception() is not None:
                     log.error("ws task failed", exc_info=t.exception())
         finally:
             # The server may cancel this handler when the client disconnects. Cleanup runs as
-            # its own task, shielded, so a cancellation can't skip the auto-pause.
-            cleanup = asyncio.create_task(self._shutdown(tasks))
+            # its own task, shielded, so a cancellation can't skip the auto-pause (D19).
+            cleanup = asyncio.create_task(self._shutdown())
             _BACKGROUND.add(cleanup)  # strong ref: the loop only keeps weak refs to tasks
             cleanup.add_done_callback(_BACKGROUND.discard)
             await asyncio.shield(cleanup)
 
-    async def _shutdown(self, tasks: list[asyncio.Task[None]]) -> None:
-        for t in tasks:
+    async def _shutdown(self) -> None:
+        for t in self.tasks:
             t.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
-        await self._on_disconnect()
+        await asyncio.gather(*self.tasks, return_exceptions=True)
+        try:
+            await self._on_disconnect()
+        finally:
+            ACTIVE_CONNECTIONS.discard(self)
 
-    def send(self, msg: dict[str, Any]) -> None:
+    def send(self, msg: dict[str, Any] | bytes) -> None:
         self.outbox.put_nowait(msg)
 
     async def close_after_flush(self, code: int) -> None:
@@ -145,8 +173,14 @@ class InterviewConnection:
                 await self.close_after_flush(CLOSE_HEARTBEAT)
             if frame["type"] == "websocket.disconnect":
                 return
-            if frame.get("bytes") is not None:
-                self.send(p.out_error("unsupported", "Audio frames require voice mode", True))
+            audio = frame.get("bytes")
+            if audio is not None:
+                if self.voice is None:
+                    self.send(p.out_error("unsupported", "Audio frames require voice mode", True))
+                elif len(audio) > p.MAX_AUDIO_FRAME_BYTES or len(audio) % 2:
+                    self.send(p.out_error("bad_audio_frame", "Invalid audio frame", True))
+                else:
+                    self.voice.on_audio(audio)
                 continue
             raw = frame.get("text") or ""
             if len(raw.encode()) > p.MAX_JSON_FRAME_BYTES:
@@ -159,13 +193,19 @@ class InterviewConnection:
                 continue
             if isinstance(msg, p.Ping):
                 self.send({"type": "pong"})
+            elif isinstance(msg, p.PlaybackFinished):
+                if self.voice is not None:
+                    self.voice.playback_finished(msg.utterance_id)
             elif isinstance(msg, p.SessionStart):
                 if msg.protocol_version != p.PROTOCOL_VERSION:
                     self.send(p.out_error("protocol_version", "Unsupported protocol", False))
                     await self.close_after_flush(CLOSE_PROTOCOL)
                 await self.inbox.put(("start", msg))
             elif isinstance(msg, p.UserText):
-                await self.inbox.put(("answer", (msg.text, msg.client_turn_id, time.time())))
+                timing = TurnTiming(mode="text", final=time.perf_counter())
+                await self.inbox.put(
+                    ("answer", AnswerIn(msg.text, msg.client_turn_id, time.time(), timing))
+                )
             else:
                 await self.inbox.put((msg.type.removeprefix("session."), msg))
 
@@ -204,6 +244,11 @@ class InterviewConnection:
                 with contextlib.suppress(RuntimeError, WebSocketDisconnect):
                     await self.ws.close(msg[1])
                 return
+            if isinstance(msg, bytes):
+                await self.ws.send_bytes(msg)
+                continue
+            if msg.pop("_droppable", False) and self.outbox.qsize() > MAX_QUEUED_PARTIALS:
+                continue  # backpressure: a newer partial will follow; finals are never dropped
             await self.ws.send_json(msg)
 
     # --- event handling (engine_loop only) ----------------------------------------------------
@@ -211,7 +256,7 @@ class InterviewConnection:
     async def _handle(self, kind: str, payload: Any, state: InterviewState) -> bool:
         """Apply one event. Returns True when the session has ended."""
         if kind == "start":
-            return await self._start(state)
+            return await self._start(state, payload)
         if not self.started:
             self.send(p.out_error("not_started", "Send session.start first", True))
             return False
@@ -219,9 +264,8 @@ class InterviewConnection:
             if state.status == "paused":
                 self.send(p.out_error("session_paused", "Resume the session to answer", True))
                 return False
-            text, key, started_at = payload
-            self.send(p.out_transcript_final(text, key))
-            return await self._process_answer(state, text, key, started_at)
+            self.send(p.out_transcript_final(payload.text, payload.key))
+            return await self._process_answer(state, payload)
         if kind == "pause":
             self.engine.pause(state, "user")
             self.send(p.out_status("paused"))
@@ -232,16 +276,20 @@ class InterviewConnection:
             await self._ended("candidate_ended")
             return True
         elif kind == "time_up":
-            line = await self.engine.time_up(state)
-            if line is not None:
-                self._emit(line)
+            utt = await self.engine.time_up(state)
+            if utt is not None:
+                await self._deliver(state, utt, None)
                 await self._ended("time_up")
                 return True
+        elif kind == "stt_failed":
+            self._switch_to_text(payload)
         return False
 
-    async def _start(self, state: InterviewState) -> bool:
+    async def _start(self, state: InterviewState, msg: p.SessionStart) -> bool:
         first_connect = state.status == "ready"
         self.started = True
+        if msg.mode == "voice" and self.voice is None:
+            await self._enable_voice()
         now = time.time()
         if state.status == "paused" and state.pause_reason == "disconnect":
             self.engine.resume(state)
@@ -252,7 +300,7 @@ class InterviewConnection:
         )
         if first_connect:
             self.send(p.out_thinking())
-            self._emit(await self.engine.start(state))
+            await self._deliver(state, await self.engine.start(state), None)
         return False
 
     async def _resume(self, state: InterviewState) -> bool:
@@ -261,21 +309,20 @@ class InterviewConnection:
         if state.pending_answer is not None:
             text, key, started_at = state.pending_answer
             state.pending_answer = None
-            return await self._process_answer(state, text, key, started_at)
+            timing = TurnTiming(mode=self.mode, final=time.perf_counter())
+            return await self._process_answer(state, AnswerIn(text, key, started_at, timing))
         return False
 
-    async def _process_answer(
-        self, state: InterviewState, text: str, key: str, started_at: float
-    ) -> bool:
+    async def _process_answer(self, state: InterviewState, a: AnswerIn) -> bool:
         self.send(p.out_thinking())
         try:
-            line = await self.engine.answer(state, text, key, started_at)
+            utt = await self.engine.answer(state, a.text, a.key, a.started_at)
         except ProviderError as exc:
             # The LLM wrapper has already retried. Pause rather than hang or lose the answer.
             log.warning(
                 "llm failure during answer", extra={"session_id": self.session_id, "err": str(exc)}
             )
-            state.pending_answer = (text, key, started_at)
+            state.pending_answer = (a.text, a.key, a.started_at)
             self.engine.pause(state, "error")
             self.send(
                 p.out_error(
@@ -287,12 +334,132 @@ class InterviewConnection:
             )
             self.send(p.out_status("paused"))
             return False
-        if line is None:
+        if utt is None:
             return False  # duplicate delivery of an already-processed answer
-        self._emit(line)
+        a.timing.decided = time.perf_counter()
+        line = await self._deliver(state, utt, a.timing)
+        if utt.candidate_turn_id is not None:
+            stages = await record_latency(SessionLocal, utt.candidate_turn_id, a.timing)
+            log.info("turn latency", extra={"session_id": self.session_id, **stages})
         if line.ended:
             await self._ended("completed")
         return line.ended
+
+    # --- interviewer output --------------------------------------------------------------------
+
+    async def _deliver(
+        self, state: InterviewState, utt: Utterance, timing: TurnTiming | None
+    ) -> InterviewerLine:
+        voice = self.mode == "voice" and self.tts is not None
+        uid = utt.utterance_id
+        self.send(p.out_speaking_start(uid, self.tts.sample_rate if voice and self.tts else None))
+        if self.voice is not None:
+            self.voice.begin_speaking(uid)
+        sentences: asyncio.Queue[str | None] = asyncio.Queue()
+        spoken: list[str] = []
+        audio_bytes = 0
+        started_at = time.time()
+
+        async def llm_task() -> None:
+            try:
+                async for sentence in self.engine.speak(state, utt):
+                    if timing is not None and timing.first_sentence is None:
+                        timing.first_sentence = time.perf_counter()
+                    await sentences.put(sentence)
+            finally:
+                await sentences.put(None)
+
+        async def tts_task() -> None:
+            nonlocal audio_bytes
+            seq = 0
+            while (sentence := await sentences.get()) is not None:
+                spoken.append(sentence)
+                self.send(p.out_interviewer_text(uid, sentence))
+                if voice and self.tts is not None:
+                    try:
+                        async for pcm in self.tts.stream(sentence):
+                            if timing is not None and timing.first_audio is None:
+                                timing.first_audio = time.perf_counter()
+                            self.send(p.audio_frame(uid, seq, pcm))
+                            seq += 1
+                            audio_bytes += len(pcm)
+                    except ProviderError as exc:
+                        self._tts_failed(str(exc))
+                if timing is not None and timing.first_audio is None:
+                    timing.first_audio = time.perf_counter()  # text mode: first caption
+
+        await asyncio.gather(asyncio.create_task(llm_task()), asyncio.create_task(tts_task()))
+        # Persist before announcing the end, so "speaking.end" always means "in the record".
+        line = await self.engine.finish_utterance(state, utt, " ".join(spoken), started_at)
+        self.send(p.out_speaking_end(uid))
+        if self.voice is not None:
+            rate = self.tts.sample_rate if voice and self.tts else 16_000
+            self.voice.audio_sent(uid, audio_bytes / 2 / rate)
+        return line
+
+    # --- voice mode ----------------------------------------------------------------------------
+
+    async def _enable_voice(self) -> None:
+        try:
+            self.tts = await asyncio.to_thread(get_tts)  # may load the voice model
+        except Exception as exc:  # noqa: BLE001
+            log.exception("text-to-speech unavailable")
+            self.send(p.out_error("tts_unavailable", "Voice output is unavailable.", True))
+            self.send(p.out_mode("text", f"tts: {type(exc).__name__}"))
+            return
+        self.mode = "voice"
+        self.voice = VoiceInput(
+            send=self.send,
+            submit_answer=self._voice_answer,
+            on_failure=self._voice_failed,
+            vocabulary=await self._vocabulary(),
+        )
+        task = asyncio.create_task(self.voice.run(), name="voice_task")
+        self.tasks.append(task)
+
+    async def _voice_answer(self, text: str, started_at: float, timing: TurnTiming) -> None:
+        await self.inbox.put(("answer", AnswerIn(text, new_turn_id(), started_at, timing)))
+
+    async def _voice_failed(self, reason: str) -> None:
+        await self.inbox.put(("stt_failed", reason))
+
+    def _switch_to_text(self, reason: str) -> None:
+        """Graceful degradation: keep interviewing, but the candidate types answers."""
+        self.voice = None
+        self.send(
+            p.out_error(
+                "stt_unavailable",
+                "Speech recognition stopped working. You can keep going by typing your answers.",
+                recoverable=True,
+            )
+        )
+        self.send(p.out_mode("text", f"stt: {reason}"))
+
+    def _tts_failed(self, reason: str) -> None:
+        """Voice output failed: questions continue as captions only."""
+        if self.tts is None:
+            return
+        self.tts = None
+        log.warning("text-to-speech failed", extra={"session_id": self.session_id, "err": reason})
+        self.send(
+            p.out_error(
+                "tts_unavailable", "Voice output stopped. Questions will appear as text.", True
+            )
+        )
+
+    async def _vocabulary(self) -> list[str]:
+        """Terms from the candidate's profile that speech recognition should expect."""
+        async with SessionLocal() as db:
+            session = await db.get(InterviewSession, uuid.UUID(self.session_id))
+            row = await db.get(CandidateProfile, session.profile_id) if session else None
+        if row is None:
+            return []
+        prof = ProfileSchema.model_validate(row.data)
+        terms = [x.name for x in prof.projects] + [x.organization for x in prof.experience]
+        terms += prof.skills + [t for x in prof.projects for t in x.tech_stack]
+        return list(dict.fromkeys(t for t in terms if t))
+
+    # --- misc ----------------------------------------------------------------------------------
 
     async def _ended(self, reason: str) -> None:
         """Every ending requests the feedback report, so the client can follow its progress."""
@@ -301,11 +468,6 @@ class InterviewConnection:
             assert session is not None
             report = await request_report(db, session)
         self.send(p.out_ended(reason, str(report.id)))
-
-    def _emit(self, line: InterviewerLine) -> None:
-        self.send(p.out_speaking_start(line.utterance_id))
-        self.send(p.out_interviewer_text(line.utterance_id, line.text))
-        self.send(p.out_speaking_end(line.utterance_id))
 
     async def _transcript(self) -> list[dict[str, Any]]:
         async with SessionLocal() as db:

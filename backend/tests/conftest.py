@@ -20,6 +20,7 @@ os.environ.update(
 )
 os.environ.setdefault("JWT_SECRET", "test-secret-test-secret-test-secret")
 
+import asyncio  # noqa: E402
 from collections.abc import AsyncIterator  # noqa: E402
 
 import asyncpg  # noqa: E402
@@ -31,6 +32,7 @@ from app.db import engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Base  # noqa: E402
 from app.providers.fake_llm import FakeLLM  # noqa: E402
+from app.providers.fake_speech import FakeSTT, FakeTTS  # noqa: E402
 from app.providers.registry import get_llm  # noqa: E402
 from app.providers.resilience import ResilientLLM  # noqa: E402
 from app.redis_client import redis  # noqa: E402
@@ -52,6 +54,17 @@ async def _database() -> AsyncIterator[None]:
 
 @pytest.fixture(autouse=True)
 async def _clean_state() -> None:
+    # Close the previous test's sockets and let the server-side connections finish before
+    # wiping the database (otherwise a lingering handler can write into a truncated table).
+    from app.ws.gateway import ACTIVE_CONNECTIONS
+    from tests.wsclient import close_all_sockets
+
+    await close_all_sockets()
+
+    for _ in range(100):
+        if not ACTIVE_CONNECTIONS:
+            break
+        await asyncio.sleep(0.05)
     tables = ", ".join(t.name for t in Base.metadata.sorted_tables)
     async with engine.begin() as conn:
         await conn.execute(text(f"TRUNCATE {tables} CASCADE"))
@@ -119,3 +132,15 @@ async def new_session(c: AsyncClient, **kw: object) -> dict[str, object]:
     assert r.status_code == 201, r.text
     data: dict[str, object] = r.json()
     return data
+
+
+@pytest.fixture
+def fake_speech() -> tuple[FakeSTT, FakeTTS]:
+    from app.providers.registry import get_stt, get_tts
+
+    stt, tts = get_stt(), get_tts()
+    assert isinstance(stt, FakeSTT) and isinstance(tts, FakeTTS)
+    stt.script.clear()
+    tts.spoken.clear()
+    tts.fail_next = None
+    return stt, tts

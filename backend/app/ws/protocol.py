@@ -5,6 +5,7 @@ with a recoverable `error` event. Outbound messages are built by the `out_*` hel
 wire format is defined in one place.
 """
 
+import struct
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, TypeAdapter
@@ -12,6 +13,7 @@ from pydantic import BaseModel, Field, TypeAdapter
 PROTOCOL_VERSION = 1
 MAX_JSON_FRAME_BYTES = 16 * 1024
 MAX_ANSWER_CHARS = 5000
+MAX_AUDIO_FRAME_BYTES = 16_000  # 0.5 s of 16 kHz PCM16; clients send 20-40 ms frames
 
 
 class SessionStart(BaseModel):
@@ -43,8 +45,15 @@ class Ping(BaseModel):
     type: Literal["ping"]
 
 
+class PlaybackFinished(BaseModel):
+    """Voice mode: the client finished playing an utterance (the interviewer stopped talking)."""
+
+    type: Literal["playback.finished"]
+    utterance_id: str = Field(min_length=32, max_length=32, pattern=r"^[0-9a-f]+$")
+
+
 ClientMessage = Annotated[
-    SessionStart | UserText | SessionPause | SessionResume | SessionEnd | Ping,
+    SessionStart | UserText | SessionPause | SessionResume | SessionEnd | Ping | PlaybackFinished,
     Field(discriminator="type"),
 ]
 client_message = TypeAdapter[ClientMessage](ClientMessage)
@@ -74,8 +83,13 @@ def out_transcript_final(text: str, client_turn_id: str) -> dict[str, Any]:
     return {"type": "transcript.final", "text": text, "client_turn_id": client_turn_id}
 
 
-def out_speaking_start(utterance_id: str) -> dict[str, Any]:
-    return {"type": "interviewer.speaking.start", "utterance_id": utterance_id}
+def out_speaking_start(utterance_id: str, sample_rate: int | None = None) -> dict[str, Any]:
+    """`sample_rate` is set in voice mode: the PCM16 audio frames that follow use it."""
+    return {
+        "type": "interviewer.speaking.start",
+        "utterance_id": utterance_id,
+        "sample_rate": sample_rate,
+    }
 
 
 def out_interviewer_text(utterance_id: str, text: str) -> dict[str, Any]:
@@ -84,6 +98,26 @@ def out_interviewer_text(utterance_id: str, text: str) -> dict[str, Any]:
 
 def out_speaking_end(utterance_id: str) -> dict[str, Any]:
     return {"type": "interviewer.speaking.end", "utterance_id": utterance_id}
+
+
+def out_transcript_partial(text: str) -> dict[str, Any]:
+    return {"type": "transcript.partial", "text": text}
+
+
+def out_mode(mode: str, reason: str) -> dict[str, Any]:
+    """The server switched input/output mode (e.g. voice -> text after an STT failure)."""
+    return {"type": "session.mode", "mode": mode, "reason": reason}
+
+
+# Server -> client audio frame: 24-byte header + PCM16 mono at the announced sample rate.
+#   magic b"P" | version u8 | reserved u16 | seq u32 (LE) | utterance_id (16 raw UUID bytes)
+# 24 bytes keeps the PCM payload 2-byte aligned for an Int16Array view in the browser.
+AUDIO_HEADER = struct.Struct("<cBHI16s")
+AUDIO_VERSION = 1
+
+
+def audio_frame(utterance_id: str, seq: int, pcm16: bytes) -> bytes:
+    return AUDIO_HEADER.pack(b"P", AUDIO_VERSION, 0, seq, bytes.fromhex(utterance_id)) + pcm16
 
 
 def out_thinking() -> dict[str, Any]:
