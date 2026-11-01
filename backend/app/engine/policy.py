@@ -50,6 +50,7 @@ class Decision:
     action: Action
     focus: str  # the probe target or claim a follow-up is about ("" otherwise)
     reason: str  # for logs, the report, and interview explanations
+    focus_is_claim: bool = False
 
 
 def decide(p: PolicyInput, cfg: PolicyConfig = DEFAULT_CONFIG) -> Decision:
@@ -78,7 +79,9 @@ def decide(p: PolicyInput, cfg: PolicyConfig = DEFAULT_CONFIG) -> Decision:
     if a.classification != "complete" or candidates:
         if candidates:
             kind = "claim" if candidates[0] in claims else "missing target"
-            return Decision(Action.FOLLOW_UP, candidates[0], f"probe {kind}")
+            return Decision(
+                Action.FOLLOW_UP, candidates[0], f"probe {kind}", focus_is_claim=kind == "claim"
+            )
         if a.classification in ("vague", "partially_correct", "incorrect"):
             return Decision(
                 Action.FOLLOW_UP, "specific details and examples", f"answer was {a.classification}"

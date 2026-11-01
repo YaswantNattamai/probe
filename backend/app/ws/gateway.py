@@ -41,7 +41,7 @@ from app.engine.interview import (
 )
 from app.models import CandidateProfile, InterviewSession, Turn
 from app.providers.base import ProviderError, TTSProvider
-from app.providers.registry import get_llm, get_tts
+from app.providers.registry import get_live_llm, get_tts
 from app.schemas.ai import CandidateProfile as ProfileSchema
 from app.security import decode_token
 from app.services.locks import redis_lock
@@ -113,7 +113,7 @@ class InterviewConnection:
     def __init__(self, ws: WebSocket, session_id: str) -> None:
         self.ws = ws
         self.session_id = session_id
-        self.engine = InterviewEngine(get_llm(), SessionLocal)
+        self.engine = InterviewEngine(get_live_llm(), SessionLocal)
         self.outbox: asyncio.Queue[Any] = asyncio.Queue()
         self.inbox: asyncio.Queue[tuple[str, Any]] = asyncio.Queue()
         self.started = False

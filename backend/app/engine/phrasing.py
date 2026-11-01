@@ -37,10 +37,13 @@ def sanitize(text: str) -> str:
     return text
 
 
-def fallback_line(action: str, focus: str, question: str) -> str:
+def fallback_line(action: str, focus: str, question: str, focus_is_claim: bool = False) -> str:
+    if action == "FOLLOW_UP" and focus_is_claim:
+        claim = focus.strip().rstrip(".!?")
+        return f'You said: "{claim}". How did you measure or verify that?'
     return {
         "OPEN": f"Hi, thanks for joining. Let's begin. {question}",
-        "FOLLOW_UP": f"Could you go a little deeper on that, specifically the {focus}?",
+        "FOLLOW_UP": f"Could you say more about {focus}?",
         "CLARIFY": f"Let me rephrase. {question}",
         "NEXT_TOPIC": f"Thanks. Let's move on. {question}",
         "WRAP_UP": "Thank you, that's the end of the interview. "
@@ -61,6 +64,7 @@ async def phrase_sentences(
     topic: PlanTopic,
     question: str,
     recent: list[tuple[str, str]],
+    focus_is_claim: bool = False,
 ) -> AsyncIterator[str]:
     messages = phrasing_messages(persona, action, focus, topic, question, recent)
     released = 0
@@ -111,7 +115,7 @@ async def phrase_sentences(
             aclose = getattr(stream, "aclose", None)
             if aclose is not None:
                 await aclose()
-    yield fallback_line(action, focus, question)
+    yield fallback_line(action, focus, question, focus_is_claim)
 
 
 async def phrase_line(

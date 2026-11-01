@@ -91,6 +91,7 @@ class Utterance:
     focus: str
     question: str
     opening: bool = False
+    focus_is_claim: bool = False
     candidate_turn_id: uuid.UUID | None = None  # the answer this utterance responds to
     tokens: int = 0
 
@@ -193,6 +194,7 @@ class InterviewEngine:
             question = state.current_question
         utt = self._plan(decision.action, decision.focus, question)
         utt.candidate_turn_id = cand_id
+        utt.focus_is_claim = decision.focus_is_claim
         return utt
 
     async def time_up(self, state: InterviewState) -> Utterance | None:
@@ -230,6 +232,7 @@ class InterviewEngine:
                 topic=state.topic,
                 question=utt.question,
                 recent=state.recent,
+                focus_is_claim=utt.focus_is_claim,
             ):
                 yield sentence
         utt.tokens = usage.total

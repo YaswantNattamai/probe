@@ -279,3 +279,21 @@ async def test_slow_llm_falls_back_to_template_at_the_first_sentence_deadline(
     )
     assert asyncio.get_running_loop().time() - start < 1.0
     assert line == "Thanks. Let's move on. Tell me about LibraryBot."
+
+
+def test_fallback_wording_for_claims_and_missing_points() -> None:
+    from app.engine.phrasing import fallback_line
+
+    claim = fallback_line("FOLLOW_UP", "It handled ten thousand users.", "", focus_is_claim=True)
+    assert claim == 'You said: "It handled ten thousand users". How did you measure or verify that?'
+    assert (
+        fallback_line("FOLLOW_UP", "the trade-offs", "")
+        == "Could you say more about the trade-offs?"
+    )
+
+
+def test_policy_marks_claim_follow_ups() -> None:
+    a = assessment(missing_probe_targets=[], claims_to_verify=["handles 10k users"])
+    d = decide(pin(assessment=a))
+    assert d.action == Action.FOLLOW_UP and d.focus_is_claim
+    assert not decide(pin()).focus_is_claim

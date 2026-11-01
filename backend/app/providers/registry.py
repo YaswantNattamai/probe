@@ -8,14 +8,21 @@ from app.providers.resilience import ResilientLLM
 from app.voice.vad import VAD, EnergyVAD
 
 
-def build_llm(*, retries: int = 2, max_retry_after_s: float = 10.0) -> ResilientLLM:
-    """Live traffic uses the defaults; batch jobs (evals) may wait longer on rate limits."""
+def build_llm(
+    *, retries: int = 2, max_retry_after_s: float = 10.0, structured_timeout_s: float = 20.0
+) -> ResilientLLM:
+    """Background work (resume parsing, plans, reports) uses the patient defaults."""
     s = get_settings()
     if s.llm_provider == "gemini":
         from app.providers.gemini_llm import GeminiLLM
 
         inner: LLMProvider = GeminiLLM(s.gemini_api_key, s.llm_model, s.llm_thinking_level)
-        return ResilientLLM(inner, retries=retries, max_retry_after_s=max_retry_after_s)
+        return ResilientLLM(
+            inner,
+            retries=retries,
+            max_retry_after_s=max_retry_after_s,
+            structured_timeout_s=structured_timeout_s,
+        )
     from app.providers.fake_llm import FakeLLM
 
     return ResilientLLM(FakeLLM(), retries=0)
@@ -24,6 +31,16 @@ def build_llm(*, retries: int = 2, max_retry_after_s: float = 10.0) -> Resilient
 @lru_cache
 def get_llm() -> LLMProvider:
     return build_llm()
+
+
+@lru_cache
+def get_live_llm() -> LLMProvider:
+    """Inside a live interview a reply is useless after ~10 s: retry once, then the session
+    pauses with a clear message (spec 6.6). Worst case ~13 s instead of ~60 s (D26)."""
+    s = get_settings()
+    if s.llm_provider != "gemini":
+        return get_llm()  # tests share one fake so they can script it
+    return build_llm(retries=1, max_retry_after_s=5.0, structured_timeout_s=6.0)
 
 
 @lru_cache
