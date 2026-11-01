@@ -1,6 +1,8 @@
 """Streaming speech-to-text on top of faster-whisper (verified against faster-whisper 1.2.1).
 
 Whisper transcribes complete clips, not streams. Streaming is approximated:
+  - two models: finals and commits use the accurate model with the candidate's vocabulary
+    (resume terms); captions use the fastest model (distil models ignore prompts, D25),
   - partials: every PARTIAL_EVERY_S of new audio, re-transcribe the *uncommitted tail* of the
     current utterance in a background task (skipped while one is still running, so stale
     partials are dropped instead of queuing up),
@@ -99,13 +101,27 @@ class _Utterance:
 class WhisperSTT:
     name = "whisper"
 
-    def __init__(self, model_name: str, cpu_model: str, device: str, models_dir: Path) -> None:
+    def __init__(
+        self,
+        model_name: str,
+        cpu_model: str,
+        device: str,
+        models_dir: Path,
+        partial_model: str | None = None,
+    ) -> None:
         self.model, self.label = load_model(model_name, cpu_model, device, str(models_dir))
+        # Captions only need to look right; finals must get resume terms right.
+        self.partial_model = (
+            load_model(partial_model, cpu_model, device, str(models_dir))[0]
+            if partial_model and self.label.endswith("@cuda")
+            else self.model
+        )
 
-    def _transcribe(self, audio: np.ndarray, prompt: str | None) -> list[Any]:
+    def _transcribe(self, audio: np.ndarray, prompt: str | None, fast: bool = False) -> list[Any]:
+        model = self.partial_model if fast else self.model
         with _gpu_lock:
             start = time.perf_counter()
-            segments, _ = self.model.transcribe(
+            segments, _ = model.transcribe(
                 audio,
                 language="en",
                 beam_size=1,
@@ -118,9 +134,9 @@ class WhisperSTT:
             PROVIDER_LATENCY.labels(self.name, "transcribe").observe(time.perf_counter() - start)
             return kept
 
-    async def _run(self, audio: np.ndarray, prompt: str | None) -> list[Any]:
+    async def _run(self, audio: np.ndarray, prompt: str | None, fast: bool = False) -> list[Any]:
         try:
-            return await asyncio.to_thread(self._transcribe, audio, prompt)
+            return await asyncio.to_thread(self._transcribe, audio, prompt, fast)
         except Exception as exc:  # noqa: BLE001
             raise ProviderError(self.name, f"transcription failed: {exc}", retryable=False) from exc
 
@@ -128,8 +144,10 @@ class WhisperSTT:
         tail = utt.tail()
         if len(tail) < SAMPLE_RATE // 4:
             return None
-        segments = await self._run(tail, prompt)
-        if len(tail) > COMMIT_AFTER_S * SAMPLE_RATE and len(segments) > 1:
+        committing = len(tail) > COMMIT_AFTER_S * SAMPLE_RATE
+        # Committed text becomes part of the final, so commits use the accurate model.
+        segments = await self._run(tail, prompt, fast=not committing)
+        if committing and len(segments) > 1:
             done = segments[:-1]
             utt.committed_text = utt.text_with(" ".join(s.text.strip() for s in done))
             utt.committed_at += int(segments[-1].start * SAMPLE_RATE)

@@ -32,7 +32,13 @@ def get_stt() -> STTProvider:
     if s.stt_provider == "whisper":
         from app.providers.whisper_stt import WhisperSTT
 
-        return WhisperSTT(s.stt_model, s.stt_cpu_model, s.stt_device, s.models_dir / "whisper")
+        return WhisperSTT(
+            s.stt_model,
+            s.stt_cpu_model,
+            s.stt_device,
+            s.models_dir / "whisper",
+            partial_model=s.stt_partial_model,
+        )
     from app.providers.fake_speech import FakeSTT
 
     return FakeSTT()

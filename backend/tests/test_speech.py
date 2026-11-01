@@ -67,7 +67,7 @@ async def test_fake_tts_duration_scales_with_text() -> None:
 speech = pytest.mark.skipif(
     os.environ.get("PROBE_SPEECH_TESTS") != "1", reason="set PROBE_SPEECH_TESTS=1 to run"
 )
-SENTENCE = "I chose WebSockets because every stroke had to appear instantly for the other players."
+SENTENCE = "I chose WebSockets and Redis because every stroke had to appear instantly."
 
 
 def piper_speech_16k() -> bytes:
@@ -102,12 +102,16 @@ async def test_whisper_streams_partials_and_final() -> None:
     stt = WhisperSTT(s.stt_model, s.stt_cpu_model, s.stt_device, s.models_dir / "whisper")
     audio = piper_speech_16k()
     events = [
-        e async for e in stt.stream(chunks(audio, b"", realtime=True), vocabulary=["WebSockets"])
+        e
+        async for e in stt.stream(
+            chunks(audio, b"", realtime=True), vocabulary=["WebSockets", "Redis"]
+        )
     ]
     final = [e for e in events if e.is_final]
     assert len(final) == 1 and any(e for e in events if not e.is_final)
     text = final[0].text.lower()
     assert "websocket" in text.replace(" ", "") and "instantly" in text
+    assert "redis" in text  # resume vocabulary is honoured by the final-transcript model
 
 
 @speech

@@ -97,3 +97,20 @@ async def test_rate_limit_longer_than_caller_patience_fails_fast() -> None:
     with pytest.raises(ProviderError):
         await ResilientLLM(fake, retries=3, max_retry_after_s=10).structured(MSGS, AnswerAssessment)
     assert len(fake.calls) == 1
+
+
+async def test_stream_first_token_timeout_is_not_retried() -> None:
+    class Hangs:
+        name = "hangs"
+        attempts = 0
+
+        async def stream_text(self, *a, **k) -> AsyncIterator[str]:  # type: ignore[no-untyped-def]
+            Hangs.attempts += 1
+            await asyncio.sleep(5)
+            yield "never"
+
+    llm = ResilientLLM(Hangs(), first_token_timeout_s=0.05, retries=3)  # type: ignore[arg-type]
+    with pytest.raises(ProviderError, match="timed out"):
+        async for _ in llm.stream_text(MSGS):
+            pass
+    assert Hangs.attempts == 1  # waiting again on a slow service only doubles the silence

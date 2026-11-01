@@ -10,6 +10,7 @@ reaches TTS it has been said. Recovery rules:
 The interview therefore never stalls or goes silent because of phrasing.
 """
 
+import asyncio
 import re
 from collections.abc import AsyncIterator
 
@@ -20,6 +21,10 @@ from app.schemas.ai import PlanTopic
 from app.voice.sentence_chunker import SentenceChunker
 
 MAX_WORDS = 60
+# Live budget for the first sentence. Past this, silence hurts more than a plainer question:
+# the deterministic template is spoken instead (measured need: free-tier Gemini at peak took
+# 9-14 s to its first token).
+FIRST_SENTENCE_DEADLINE_S = 4.0
 
 
 def sanitize(text: str) -> str:
@@ -59,11 +64,24 @@ async def phrase_sentences(
 ) -> AsyncIterator[str]:
     messages = phrasing_messages(persona, action, focus, topic, question, recent)
     released = 0
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + FIRST_SENTENCE_DEADLINE_S
     for _ in range(2):
         words = 0
         chunker = SentenceChunker()
+        stream = llm.stream_text(messages, temperature=0.7)
         try:
-            async for token in llm.stream_text(messages, temperature=0.7):
+            while True:
+                try:
+                    if released:
+                        token = await anext(stream)
+                    else:
+                        remaining = deadline - loop.time()
+                        if remaining <= 0:
+                            raise TimeoutError
+                        token = await asyncio.wait_for(anext(stream), remaining)
+                except StopAsyncIteration:
+                    break
                 for sentence in chunker.feed(token):
                     clean = sanitize(sentence)
                     if not clean:
@@ -84,9 +102,15 @@ async def phrase_sentences(
                     yield clean
             if released:
                 return
+        except TimeoutError:
+            break  # too slow: speak the template now rather than leave the candidate waiting
         except (_GuardTripped, ProviderError) as exc:
             if released or isinstance(exc, ProviderError):
                 break
+        finally:
+            aclose = getattr(stream, "aclose", None)
+            if aclose is not None:
+                await aclose()
     yield fallback_line(action, focus, question)
 
 

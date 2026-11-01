@@ -5,9 +5,10 @@ know it is there.
 
 Retry rules:
 - `structured()` calls have no side effects, so they are retried on retryable errors.
-- `stream_text()` is retried only if it fails BEFORE the first token. Once text has
-  been yielded (and possibly spoken), replaying it would duplicate speech, so the
-  error propagates instead.
+- `stream_text()` is retried only if it fails fast (5xx/429) BEFORE the first token. Once
+  text has been yielded (and possibly spoken), replaying it would duplicate speech; and a
+  first-token *timeout* is not retried, because waiting again on a slow service only
+  doubles the silence. Callers fall back instead (see engine/phrasing.py).
 """
 
 import asyncio
@@ -124,7 +125,9 @@ class ResilientLLM:
                 return
             except (TimeoutError, ProviderError) as exc:
                 PROVIDER_ERRORS.labels(self.name, "stream").inc()
-                retryable = isinstance(exc, TimeoutError) or exc.retryable
+                # A timeout means the service is slow, and a retry restarts the same wait
+                # (measured: 3 attempts x 8 s = 24 s of silence). Only fast failures are retried.
+                retryable = isinstance(exc, ProviderError) and exc.retryable
                 if yielded or not retryable or attempt == self.retries:
                     if isinstance(exc, ProviderError):
                         raise

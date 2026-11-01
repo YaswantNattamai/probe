@@ -252,3 +252,30 @@ async def test_phrasing_falls_back_when_llm_fails() -> None:
         recent=[],
     )
     assert line.endswith("Tell me about LibraryBot.")
+
+
+async def test_slow_llm_falls_back_to_template_at_the_first_sentence_deadline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import asyncio
+
+    from app.engine import phrasing
+
+    class SlowLLM(FakeLLM):
+        async def stream_text(self, *a, **k):  # type: ignore[no-untyped-def]
+            await asyncio.sleep(5)
+            yield "Too late."
+
+    monkeypatch.setattr(phrasing, "FIRST_SENTENCE_DEADLINE_S", 0.1)
+    start = asyncio.get_running_loop().time()
+    line = await phrase_line(
+        SlowLLM(),
+        persona="friendly",
+        action="NEXT_TOPIC",
+        focus="",
+        topic=TOPIC,
+        question="Tell me about LibraryBot.",
+        recent=[],
+    )
+    assert asyncio.get_running_loop().time() - start < 1.0
+    assert line == "Thanks. Let's move on. Tell me about LibraryBot."

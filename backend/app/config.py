@@ -34,7 +34,10 @@ class Settings(BaseSettings):
     llm_thinking_level: Literal["minimal", "low", "medium", "high"] = "minimal"
 
     # Local speech (DECISIONS D20). "auto" uses the GPU when CUDA is available, else CPU.
-    stt_model: str = "distil-small.en"
+    # Finals use the model that follows vocabulary hints (resume terms); live captions use the
+    # fastest one (DECISIONS D25).
+    stt_model: str = "small.en"
+    stt_partial_model: str = "distil-small.en"
     stt_cpu_model: str = "base.en"
     stt_device: Literal["auto", "cuda", "cpu"] = "auto"
     tts_voice: Path = REPO_ROOT / "models" / "piper" / "en_US-lessac-medium.onnx"
