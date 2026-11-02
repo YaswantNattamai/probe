@@ -14,6 +14,7 @@ export default function NewInterview() {
     persona: 'friendly',
     duration_minutes: 15,
   })
+  const [voice, setVoice] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -22,7 +23,7 @@ export default function NewInterview() {
     setError(null)
     try {
       const s = await api<SessionDetail>('POST', '/sessions', form)
-      navigate(`/interviews/${s.id}`)
+      navigate(`/interviews/${s.id}${voice ? '?mode=voice' : ''}`)
     } catch (e) {
       setError((e as Error).message)
       setBusy(false)
@@ -56,6 +57,17 @@ export default function NewInterview() {
           </select>
         </Field>
       </div>
+      <Field label="Answer by">
+        <div className="flex gap-2">
+          {[true, false].map((v) => (
+            <button key={String(v)} type="button" onClick={() => setVoice(v)}
+              className={`flex-1 rounded-lg border px-3 py-2 text-sm ${voice === v
+                ? 'border-indigo-600 bg-indigo-50 text-indigo-800' : 'border-slate-300'}`}>
+              {v ? 'Speaking (voice)' : 'Typing (text)'}
+            </button>
+          ))}
+        </div>
+      </Field>
       <Field label={`Duration: ${form.duration_minutes} minutes`}>
         <input type="range" min={5} max={45} step={5} className="w-full" value={form.duration_minutes}
           onChange={(e) => setForm({ ...form, duration_minutes: Number(e.target.value) })} />

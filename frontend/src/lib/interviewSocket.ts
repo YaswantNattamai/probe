@@ -16,6 +16,7 @@ const NO_RECONNECT_CODES = new Set([1000, 4400, 4401, 4404, 4409])
 
 export interface SocketHandlers {
   onEvent: (e: ServerEvent) => void
+  onAudio?: (frame: ArrayBuffer) => void
   onConnection: (state: 'connecting' | 'open' | 'reconnecting' | 'closed') => void
 }
 
@@ -27,10 +28,12 @@ export class InterviewSocket {
   private closedByUser = false
   private sessionId: string
   private handlers: SocketHandlers
+  private mode: 'text' | 'voice'
 
-  constructor(sessionId: string, handlers: SocketHandlers) {
+  constructor(sessionId: string, handlers: SocketHandlers, mode: 'text' | 'voice' = 'text') {
     this.sessionId = sessionId
     this.handlers = handlers
+    this.mode = mode
   }
 
   async connect(): Promise<void> {
@@ -38,17 +41,23 @@ export class InterviewSocket {
     const { token } = await api<{ token: string }>('POST', `/sessions/${this.sessionId}/ws-token`)
     const proto = location.protocol === 'https:' ? 'wss' : 'ws'
     const ws = new WebSocket(`${proto}://${location.host}/ws/interview/${this.sessionId}?token=${token}`)
+    ws.binaryType = 'arraybuffer'
     this.ws = ws
 
     ws.onopen = () => {
       this.dropAt = 0
       this.handlers.onConnection('open')
-      this.send({ type: 'session.start', protocol_version: PROTOCOL_VERSION, mode: 'text' })
+      this.send({ type: 'session.start', protocol_version: PROTOCOL_VERSION, mode: this.mode })
       for (const [id, text] of this.unacked) this.send({ type: 'user.text', text, client_turn_id: id })
       this.ping = window.setInterval(() => this.send({ type: 'ping' }), PING_MS)
     }
     ws.onmessage = (msg) => {
+      if (msg.data instanceof ArrayBuffer) {
+        this.handlers.onAudio?.(msg.data)
+        return
+      }
       const event = JSON.parse(msg.data as string) as ServerEvent
+      if (event.type === 'session.mode') this.mode = event.mode as 'text' | 'voice'
       if (event.type === 'transcript.final') this.unacked.delete(event.client_turn_id as string)
       if (event.type !== 'pong') this.handlers.onEvent(event)
     }
@@ -72,6 +81,14 @@ export class InterviewSocket {
     const id = crypto.randomUUID().replaceAll('-', '')
     this.unacked.set(id, text)
     this.send({ type: 'user.text', text, client_turn_id: id })
+  }
+
+  sendAudio(pcm: ArrayBuffer): void {
+    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(pcm)
+  }
+
+  playbackFinished(utteranceId: string): void {
+    this.send({ type: 'playback.finished', utterance_id: utteranceId })
   }
 
   pause(): void { this.send({ type: 'session.pause' }) }
