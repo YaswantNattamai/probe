@@ -271,6 +271,28 @@ class InterviewEngine:
             ended=utt.ends_interview,
         )
 
+    async def amend_interrupted(self, state: InterviewState, utterance_id: str, heard: str) -> None:
+        """The candidate cut in after the utterance was stored: keep only what they heard, so
+        the conversation history (and the report) reflect what was actually said."""
+        async with self.sessions() as db:
+            turn = await db.scalar(
+                select(Turn).where(
+                    Turn.session_id == uuid.UUID(state.session_id),
+                    Turn.idempotency_key == f"i-{utterance_id}",
+                )
+            )
+            if turn is None:
+                return
+            original = turn.text
+            turn.text, turn.interrupted, turn.ended_at = heard, True, _ts(self.clock())
+            await db.commit()
+        state.recent = [
+            ("Interviewer", heard) if (who, text) == ("Interviewer", original) else (who, text)
+            for who, text in state.recent
+        ]
+        if state.current_question == original:
+            state.current_question = heard
+
     async def _save_turn(
         self,
         state: InterviewState,

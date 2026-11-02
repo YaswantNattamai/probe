@@ -120,6 +120,12 @@ def audio_frame(utterance_id: str, seq: int, pcm16: bytes) -> bytes:
     return AUDIO_HEADER.pack(b"P", AUDIO_VERSION, 0, seq, bytes.fromhex(utterance_id)) + pcm16
 
 
+def out_interrupted(utterance_id: str, heard: str) -> dict[str, Any]:
+    """Barge-in acknowledged: stop playing this utterance. `heard` is what the server
+    estimates the candidate heard; that is what the transcript records."""
+    return {"type": "interviewer.interrupted", "utterance_id": utterance_id, "heard": heard}
+
+
 def out_thinking() -> dict[str, Any]:
     return {"type": "interviewer.thinking"}
 

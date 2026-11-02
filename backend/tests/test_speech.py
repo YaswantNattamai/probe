@@ -122,3 +122,18 @@ async def test_piper_streams_chunks_at_voice_rate() -> None:
     tts = PiperTTS(get_settings().tts_voice)
     parts = [c async for c in tts.stream("Tell me about the trade-offs.")]
     assert len(parts) > 3 and tts.sample_rate == 22050
+
+
+def test_heard_text_tracks_playback_position() -> None:
+    from app.ws.gateway import CLIENT_JITTER_S, Delivery
+
+    d = Delivery(
+        "u" * 32, sentences=[("Thanks for that.", 1.0), ("How many users did you test with?", 2.0)]
+    )
+    d.first_audio_at = 100.0
+    t0 = 100.0 + CLIENT_JITTER_S
+    assert d.heard(t0 - 0.05) == ""
+    assert d.heard(t0 + 1.0) == "Thanks for that."
+    assert d.heard(t0 + 2.0) == "Thanks for that. How many users..."
+    assert d.heard(t0 + 10) == d.full_text
+    assert Delivery("v" * 32).heard(500.0) == ""  # no audio was ever sent (text mode / TTS down)

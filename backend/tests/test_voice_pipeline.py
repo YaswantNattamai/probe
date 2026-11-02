@@ -15,6 +15,7 @@ from sqlalchemy import select
 from app.db import SessionLocal
 from app.models import Turn, TurnLatency
 from app.providers.base import ProviderError
+from app.providers.fake_llm import FakeLLM
 from app.providers.fake_speech import FakeSTT, FakeTTS
 from app.ws.protocol import AUDIO_HEADER
 from tests.conftest import new_session, ready_profile
@@ -37,9 +38,15 @@ def silence(seconds: float) -> bytes:
     return bytes(int(seconds * SR) * 2)
 
 
-async def speak(ws: WS, audio: bytes) -> None:
+async def speak(ws: WS, audio: bytes, realtime: bool = False) -> None:
+    """Send 20 ms frames. The VAD counts frames, so pacing is only needed when a test needs
+    partial captions to arrive while the candidate is still talking, as with a real mic."""
+    import asyncio
+
     for i in range(0, len(audio), FRAME):
         await ws.conn.send(audio[i : i + FRAME])
+        if realtime:
+            await asyncio.sleep(0.02)
 
 
 async def finish_playback(ws: WS, events: list[dict[str, object]]) -> None:
@@ -84,7 +91,8 @@ async def test_spoken_answer_becomes_a_turn_with_latency_record(
     stt, _ = fake_speech
     stt.queue(ANSWER)
     await finish_playback(ws, opening)
-    await speak(ws, tone(1.2) + silence(1.0))
+    await speak(ws, tone(1.2), realtime=True)
+    await speak(ws, silence(1.0))
     events = await ws.until("interviewer.speaking.end")
     kinds = [e["type"] for e in events]
     assert "transcript.partial" in kinds
@@ -104,18 +112,76 @@ async def test_spoken_answer_becomes_a_turn_with_latency_record(
     assert lat.total_ms is not None and lat.total_ms >= lat.engine_ms
 
 
-async def test_mic_audio_during_interviewer_playback_is_not_an_answer(
+async def interviewer_turns(sid: str) -> list[Turn]:
+    async with SessionLocal() as db:
+        rows = await db.scalars(
+            select(Turn)
+            .where(Turn.session_id == uuid.UUID(sid), Turn.speaker == "interviewer")
+            .order_by(Turn.idx)
+        )
+        return list(rows)
+
+
+async def test_short_noise_during_playback_does_not_interrupt(
     voice: tuple[str, WS, list[dict[str, object]]],
 ) -> None:
-    sid, ws, _ = voice  # playback.finished NOT sent: the interviewer is still "speaking"
-    await speak(ws, tone(1.0) + silence(1.0))
+    sid, ws, _ = voice  # playback.finished NOT sent: the interviewer is still speaking
+    await speak(ws, tone(0.15) + silence(1.0))  # a cough: shorter than the 250 ms threshold
     await ws.send({"type": "ping"})
-    await ws.until("pong")
-    async with SessionLocal() as db:
-        speakers = list(
-            await db.scalars(select(Turn.speaker).where(Turn.session_id == uuid.UUID(sid)))
-        )
-    assert speakers == ["interviewer"]
+    events = await ws.until("pong")
+    assert not any(e["type"] == "interviewer.interrupted" for e in events)
+    turns = await interviewer_turns(sid)
+    assert len(turns) == 1 and not turns[0].interrupted
+
+
+async def test_barge_in_during_playback_records_what_was_heard(
+    voice: tuple[str, WS, list[dict[str, object]]], fake_speech: tuple[FakeSTT, FakeTTS]
+) -> None:
+    import asyncio
+
+    sid, ws, opening = voice
+    stt, _ = fake_speech
+    stt.queue("Sorry to cut in, I built SketchGuess because clubs needed online game nights.")
+    full = said(opening)[0]
+    await asyncio.sleep(0.6)  # part of the opening has "played"
+    await speak(ws, tone(1.2) + silence(1.0))
+    events = await ws.until("interviewer.speaking.end")
+    interrupted = next(e for e in events if e["type"] == "interviewer.interrupted")
+    assert interrupted["utterance_id"] == opening[2]["utterance_id"]
+    heard = str(interrupted["heard"])
+    assert len(heard) < len(full)
+    assert all(w in full for w in heard.rstrip(".").split())
+    # The new speech became a normal answer, and the record keeps only what was heard.
+    assert any(e["type"] == "transcript.final" for e in events)
+    turns = await interviewer_turns(sid)
+    assert turns[0].interrupted and turns[0].text == heard
+    assert len(turns) == 2 and not turns[1].interrupted
+
+
+async def test_barge_in_while_generating_cancels_llm_and_tts(
+    voice: tuple[str, WS, list[dict[str, object]]],
+    fake_speech: tuple[FakeSTT, FakeTTS],
+    fake_llm: FakeLLM,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sid, ws, opening = voice
+    stt, _ = fake_speech
+    stt.queue(ANSWER, "Let me add one more thing about the design.")
+    await finish_playback(ws, opening)
+    monkeypatch.setattr(fake_llm, "token_delay_s", 0.15)  # the reply streams slowly
+    await speak(ws, tone(1.2) + silence(1.0))
+    await ws.until("interviewer.text")  # first sentence of the reply is out; more is coming
+    await speak(ws, tone(1.2) + silence(1.0))  # talk over it
+    events = await ws.until("interviewer.interrupted")
+    reply_id = events[-1]["utterance_id"]
+    after = await ws.until("transcript.final")
+    assert not any(
+        e["type"] == "interviewer.speaking.end" and e["utterance_id"] == reply_id for e in after
+    ), "a cancelled utterance must not be announced as finished"
+    await ws.until("interviewer.speaking.end")  # the reply to the new answer
+    turns = await interviewer_turns(sid)
+    cut = next(t for t in turns if t.idempotency_key == f"i-{reply_id}")
+    assert cut.interrupted
 
 
 async def test_stt_failure_degrades_to_text_mode(

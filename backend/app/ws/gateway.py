@@ -22,7 +22,7 @@ import json
 import logging
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import jwt
@@ -101,6 +101,49 @@ async def _reject(ws: WebSocket, code: int, err: str, message: str) -> None:
     await ws.close(code)
 
 
+# The client delays playback start by ~120 ms to absorb jitter (frontend/src/lib/audio.ts).
+CLIENT_JITTER_S = 0.12
+
+
+@dataclass
+class Delivery:
+    """One interviewer utterance on its way to the candidate, and how far playback got."""
+
+    utterance_id: str
+    sentences: list[tuple[str, float]] = field(default_factory=list)  # (text, audio seconds)
+    first_audio_at: float | None = None  # monotonic time the first audio chunk was sent
+    tasks: list[asyncio.Task[None]] = field(default_factory=list)
+    done: bool = False  # generation finished and persisted
+    interrupted_at: float | None = None
+
+    @property
+    def full_text(self) -> str:
+        return " ".join(text for text, _ in self.sentences)
+
+    @property
+    def audio_seconds(self) -> float:
+        return sum(d for _, d in self.sentences)
+
+    def heard(self, at: float) -> str:
+        """What had been played by `at`: whole sentences, then a proportional share of the
+        sentence that was cut off (speech duration is close to linear in words)."""
+        if self.first_audio_at is None:
+            return ""
+        elapsed = at - self.first_audio_at - CLIENT_JITTER_S
+        heard: list[str] = []
+        for text, seconds in self.sentences:
+            if elapsed >= seconds:
+                heard.append(text)
+                elapsed -= seconds
+                continue
+            words = text.split()
+            n = int(len(words) * max(0.0, elapsed) / seconds) if seconds > 0 else 0
+            if n:
+                heard.append(" ".join(words[:n]) + "...")
+            break
+        return " ".join(heard)
+
+
 @dataclass(frozen=True)
 class AnswerIn:
     text: str
@@ -121,6 +164,7 @@ class InterviewConnection:
         self.mode = "text"
         self.voice: VoiceInput | None = None
         self.tts: TTSProvider | None = None
+        self.delivery: Delivery | None = None
         self.tasks: list[asyncio.Task[None]] = []
 
     async def run(self) -> None:
@@ -283,6 +327,8 @@ class InterviewConnection:
                 return True
         elif kind == "stt_failed":
             self._switch_to_text(payload)
+        elif kind == "interrupted":
+            await self.engine.amend_interrupted(state, *payload)
         return False
 
     async def _start(self, state: InterviewState, msg: p.SessionStart) -> bool:
@@ -352,12 +398,13 @@ class InterviewConnection:
     ) -> InterviewerLine:
         voice = self.mode == "voice" and self.tts is not None
         uid = utt.utterance_id
-        self.send(p.out_speaking_start(uid, self.tts.sample_rate if voice and self.tts else None))
+        rate = self.tts.sample_rate if voice and self.tts else 16_000
+        self.send(p.out_speaking_start(uid, rate if voice else None))
+        delivery = Delivery(uid)
+        self.delivery = delivery
         if self.voice is not None:
             self.voice.begin_speaking(uid)
         sentences: asyncio.Queue[str | None] = asyncio.Queue()
-        spoken: list[str] = []
-        audio_bytes = 0
         started_at = time.time()
 
         async def llm_task() -> None:
@@ -370,32 +417,60 @@ class InterviewConnection:
                 await sentences.put(None)
 
         async def tts_task() -> None:
-            nonlocal audio_bytes
             seq = 0
             while (sentence := await sentences.get()) is not None:
-                spoken.append(sentence)
                 self.send(p.out_interviewer_text(uid, sentence))
+                audio_bytes = 0
                 if voice and self.tts is not None:
                     try:
                         async for pcm in self.tts.stream(sentence):
-                            if timing is not None and timing.first_audio is None:
-                                timing.first_audio = time.perf_counter()
+                            if delivery.first_audio_at is None:
+                                delivery.first_audio_at = time.monotonic()
+                                if timing is not None:
+                                    timing.first_audio = time.perf_counter()
                             self.send(p.audio_frame(uid, seq, pcm))
                             seq += 1
                             audio_bytes += len(pcm)
                     except ProviderError as exc:
                         self._tts_failed(str(exc))
+                delivery.sentences.append((sentence, audio_bytes / 2 / rate))
                 if timing is not None and timing.first_audio is None:
                     timing.first_audio = time.perf_counter()  # text mode: first caption
 
-        await asyncio.gather(asyncio.create_task(llm_task()), asyncio.create_task(tts_task()))
+        delivery.tasks = [asyncio.create_task(llm_task()), asyncio.create_task(tts_task())]
+        try:
+            await asyncio.gather(*delivery.tasks)
+        except asyncio.CancelledError:
+            task = asyncio.current_task()
+            if delivery.interrupted_at is None or (task is not None and task.cancelling()):
+                raise  # a real cancellation (shutdown), not a barge-in
+        if delivery.interrupted_at is not None:
+            # Barge-in while still generating: record only what the candidate heard.
+            heard = delivery.heard(delivery.interrupted_at)
+            return await self.engine.finish_utterance(
+                state, utt, heard, started_at, interrupted=True
+            )
+        delivery.done = True  # from here on, a barge-in amends the persisted turn instead
         # Persist before announcing the end, so "speaking.end" always means "in the record".
-        line = await self.engine.finish_utterance(state, utt, " ".join(spoken), started_at)
+        line = await self.engine.finish_utterance(state, utt, delivery.full_text, started_at)
         self.send(p.out_speaking_end(uid))
         if self.voice is not None:
-            rate = self.tts.sample_rate if voice and self.tts else 16_000
-            self.voice.audio_sent(uid, audio_bytes / 2 / rate)
+            self.voice.audio_sent(uid, delivery.audio_seconds)
         return line
+
+    def barge_in(self, utterance_id: str, began: float) -> None:
+        """Called from receive_loop when the candidate starts talking over the interviewer."""
+        d = self.delivery
+        if d is None or d.utterance_id != utterance_id or d.interrupted_at is not None:
+            return
+        d.interrupted_at = began
+        heard = d.heard(began)
+        self.send(p.out_interrupted(utterance_id, heard))  # client flushes this utterance
+        if not d.done:
+            for t in d.tasks:
+                t.cancel()  # still generating: _deliver persists the heard part
+        else:
+            self.inbox.put_nowait(("interrupted", (utterance_id, heard)))  # amend the record
 
     # --- voice mode ----------------------------------------------------------------------------
 
@@ -413,6 +488,7 @@ class InterviewConnection:
             submit_answer=self._voice_answer,
             on_failure=self._voice_failed,
             vocabulary=await self._vocabulary(),
+            on_barge_in=self.barge_in,
         )
         task = asyncio.create_task(self.voice.run(), name="voice_task")
         self.tasks.append(task)

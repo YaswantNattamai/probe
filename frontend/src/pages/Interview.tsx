@@ -69,6 +69,15 @@ export default function Interview() {
           if (player.current) player.current.end(e.utterance_id as string)
           else setSpeaking(false)
           break
+        case 'interviewer.interrupted': {
+          // Barge-in: stop playback now; the caption keeps only what was actually heard.
+          player.current?.flush()
+          setSpeaking(false)
+          const uid = e.utterance_id as string
+          const heard = (e.heard as string) || '…'
+          setLines((l) => l.map((x) => (x.utteranceId === uid ? { ...x, text: `${heard} (interrupted)` } : x)))
+          break
+        }
         case 'transcript.partial':
           setPartial(e.text as string)
           break
