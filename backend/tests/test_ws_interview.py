@@ -228,3 +228,19 @@ def test_elapsed_time_excludes_pauses() -> None:
     )
     assert s.elapsed_s(now=1500.0) == 300.0  # 500 wall - 100 earlier pause - 100 current pause
     assert s.remaining_s(now=1500.0) == 300.0
+
+
+async def test_second_connection_takes_over_the_session(
+    interview: tuple[str, WS], user_client: AsyncClient, live_server: LiveServer
+) -> None:
+    sid, ws1 = interview
+    await ws1.until("interviewer.speaking.end")
+    ws2 = await open_ws(live_server, user_client, sid)
+    await ws2.send(START)
+    ready = await ws2.until("session.ready")
+    assert ready[-1]["status"] == "active"
+    err = await ws1.until("error")
+    assert err[-1]["code"] == "session_taken_over"
+    assert await ws1.closed_code() == gateway.CLOSE_TAKEN_OVER
+    await ws2.answer(VAGUE)  # the new connection drives the interview
+    assert len(await turns_of(sid)) == 3

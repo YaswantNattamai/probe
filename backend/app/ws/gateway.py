@@ -42,6 +42,7 @@ from app.engine.interview import (
 from app.models import CandidateProfile, InterviewSession, Turn
 from app.providers.base import ProviderError, TTSProvider
 from app.providers.registry import get_live_llm, get_tts
+from app.redis_client import redis
 from app.schemas.ai import CandidateProfile as ProfileSchema
 from app.security import decode_token
 from app.services.locks import redis_lock
@@ -67,6 +68,7 @@ CLOSE_NOT_FOUND = 4404
 CLOSE_CONFLICT = 4409
 CLOSE_HEARTBEAT = 4408
 CLOSE_PROTOCOL = 4400
+CLOSE_TAKEN_OVER = 4410  # another connection now drives this session
 
 
 @router.websocket("/ws/interview/{session_id}")
@@ -165,6 +167,7 @@ class InterviewConnection:
         self.voice: VoiceInput | None = None
         self.tts: TTSProvider | None = None
         self.delivery: Delivery | None = None
+        self.conn_id = uuid.uuid4().hex
         self.tasks: list[asyncio.Task[None]] = []
 
     async def run(self) -> None:
@@ -174,6 +177,7 @@ class InterviewConnection:
             asyncio.create_task(self.engine_loop(), name="engine_loop"),
             asyncio.create_task(self.timer_loop(), name="timer_loop"),
             asyncio.create_task(self.send_loop(), name="send_loop"),
+            asyncio.create_task(self.takeover_loop(), name="takeover_loop"),
         ]
         try:
             done, _ = await asyncio.wait(self.tasks, return_when=asyncio.FIRST_COMPLETED)
@@ -294,6 +298,31 @@ class InterviewConnection:
             if msg.pop("_droppable", False) and self.outbox.qsize() > MAX_QUEUED_PARTIALS:
                 continue  # backpressure: a newer partial will follow; finals are never dropped
             await self.ws.send_json(msg)
+
+    async def takeover_loop(self) -> None:
+        """Exactly one connection drives a session. A new connection (new tab, or a reconnect
+        while the old socket is still half-open) announces itself on a Redis channel, so the
+        old one closes even if it lives on another server instance."""
+        channel = f"probe:session:{self.session_id}:takeover"
+        pubsub = redis.pubsub()
+        try:
+            await pubsub.subscribe(channel)
+            await redis.publish(channel, self.conn_id)
+            while True:
+                msg = await pubsub.get_message(ignore_subscribe_messages=True, timeout=30.0)
+                if msg is None or msg["data"] == self.conn_id.encode():
+                    continue
+                self.send(
+                    p.out_error(
+                        "session_taken_over",
+                        "This interview was opened in another window.",
+                        recoverable=False,
+                    )
+                )
+                await self.close_after_flush(CLOSE_TAKEN_OVER)
+        finally:
+            with contextlib.suppress(Exception):
+                await asyncio.shield(pubsub.aclose())  # type: ignore[no-untyped-call]
 
     # --- event handling (engine_loop only) ----------------------------------------------------
 
@@ -437,7 +466,10 @@ class InterviewConnection:
                 if timing is not None and timing.first_audio is None:
                     timing.first_audio = time.perf_counter()  # text mode: first caption
 
-        delivery.tasks = [asyncio.create_task(llm_task()), asyncio.create_task(tts_task())]
+        delivery.tasks = [
+            asyncio.create_task(llm_task(), name="llm_task"),
+            asyncio.create_task(tts_task(), name="tts_task"),
+        ]
         try:
             await asyncio.gather(*delivery.tasks)
         except asyncio.CancelledError:

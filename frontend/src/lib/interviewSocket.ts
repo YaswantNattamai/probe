@@ -12,7 +12,7 @@ export type ServerEvent = { type: string; [key: string]: unknown }
 const PROTOCOL_VERSION = 1
 const PING_MS = 15_000
 const RECONNECT_WINDOW_MS = 60_000
-const NO_RECONNECT_CODES = new Set([1000, 4400, 4401, 4404, 4409])
+const NO_RECONNECT_CODES = new Set([1000, 4400, 4401, 4404, 4409, 4410]) // 4410: opened elsewhere
 
 export interface SocketHandlers {
   onEvent: (e: ServerEvent) => void
