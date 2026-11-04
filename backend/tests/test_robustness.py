@@ -12,8 +12,14 @@ from tests.conftest import new_session, ready_profile
 from tests.wsclient import LiveServer, open_ws
 
 PIPELINE_TASKS = {
-    "receive_loop", "engine_loop", "timer_loop", "send_loop", "takeover_loop",
-    "voice_task", "llm_task", "tts_task",
+    "receive_loop",
+    "engine_loop",
+    "timer_loop",
+    "send_loop",
+    "takeover_loop",
+    "voice_task",
+    "llm_task",
+    "tts_task",
 }
 
 
@@ -80,7 +86,9 @@ async def test_backpressure_drops_stale_partials_never_finals() -> None:
     sender = asyncio.create_task(conn.send_loop())
     for i in range(300):
         conn.send({"type": "transcript.partial", "text": f"partial {i}", "_droppable": True})
-    conn.send({"type": "transcript.final", "text": "the whole answer", "client_turn_id": "abcdefgh"})
+    conn.send(
+        {"type": "transcript.final", "text": "the whole answer", "client_turn_id": "abcdefgh"}
+    )
     conn.send({"type": "session.paused"})
     for _ in range(400):
         if any(m["type"] == "session.paused" for m in sock.sent):

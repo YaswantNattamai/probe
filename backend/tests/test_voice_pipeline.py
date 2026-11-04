@@ -4,6 +4,7 @@ The VAD and endpointer count audio frames, not wall-clock time, so audio can be 
 faster than real time and the tests stay fast and deterministic.
 """
 
+import asyncio
 import uuid
 from collections.abc import AsyncIterator
 
@@ -105,7 +106,15 @@ async def test_spoken_answer_becomes_a_turn_with_latency_record(
             select(Turn).where(Turn.session_id == uuid.UUID(sid), Turn.speaker == "candidate")
         )
         assert cand is not None and cand.text == ANSWER
-        lat = await db.scalar(select(TurnLatency).where(TurnLatency.turn_id == cand.id))
+    # Latency telemetry is written just after the reply is delivered (best effort, not part
+    # of the speaking.end guarantee), so allow it a moment.
+    lat = None
+    for _ in range(40):
+        async with SessionLocal() as db:
+            lat = await db.scalar(select(TurnLatency).where(TurnLatency.turn_id == cand.id))
+        if lat is not None:
+            break
+        await asyncio.sleep(0.05)
     assert lat is not None
     assert lat.endpoint_ms is not None and lat.endpoint_ms >= 0
     assert lat.stt_final_ms is not None and lat.engine_ms is not None

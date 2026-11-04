@@ -16,6 +16,11 @@ os.environ.update(
         "STT_PROVIDER": "fake",
         "TTS_PROVIDER": "fake",
         "STORAGE_DIR": tempfile.mkdtemp(prefix="probe-test-"),
+        # Generous limits by default; tests of the limits themselves lower them explicitly.
+        "SESSIONS_PER_HOUR": "100000",
+        "WS_TOKENS_PER_10_MIN": "100000",
+        "DAILY_INTERVIEW_MINUTES": "1000000",
+        "DAILY_LLM_TOKENS": "1000000000",
     }
 )
 os.environ.setdefault("JWT_SECRET", "test-secret-test-secret-test-secret")

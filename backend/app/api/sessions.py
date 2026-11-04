@@ -18,7 +18,15 @@ from app.providers.base import ProviderError, track_usage
 from app.providers.registry import get_llm
 from app.schemas.ai import CandidateProfile, Difficulty, InterviewPlan, InterviewType, Persona
 from app.security import create_token
+from app.services.limits import (
+    check_rate,
+    cost_usd,
+    refund_minutes,
+    require_tokens,
+    reserve_minutes,
+)
 from app.services.profiles import latest_profile
+from app.services.usage import record_usage
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
 log = logging.getLogger(__name__)
@@ -59,6 +67,9 @@ class TurnOut(BaseModel):
 class SessionDetail(SessionOut):
     topics: list[TopicOut]
     turns: list[TurnOut]
+    llm_input_tokens: int = 0
+    llm_output_tokens: int = 0
+    llm_cost_usd: float = 0.0
 
 
 class SessionPage(BaseModel):
@@ -96,6 +107,9 @@ async def owned_session(db: DB, session_id: uuid.UUID, user_id: uuid.UUID) -> In
 
 @router.post("", status_code=201)
 async def create_session(body: SessionCreate, user: CurrentUser, db: DB) -> SessionDetail:
+    s = get_settings()
+    await check_rate("sessions", user.id, s.sessions_per_hour, 3600)
+    await require_tokens(user.id)
     profile_row = await latest_profile(db, user.id)
     if profile_row is None:
         raise AppError(409, "no_profile", "Upload your resume and review your profile first")
@@ -106,6 +120,7 @@ async def create_session(body: SessionCreate, user: CurrentUser, db: DB) -> Sess
         raise AppError(422, "no_projects", "Add at least one project or experience to your profile")
 
     duration_s = body.duration_minutes * 60
+    await reserve_minutes(user.id, body.duration_minutes)
     session = InterviewSession(
         user_id=user.id,
         profile_id=profile_row.id,
@@ -129,17 +144,19 @@ async def create_session(body: SessionCreate, user: CurrentUser, db: DB) -> Sess
         )
         session.status, session.error = "failed", "Could not prepare the interview"
         await db.commit()
+        await refund_minutes(user.id, body.duration_minutes)
         raise AppError(
             503, "plan_failed", "Could not prepare your interview right now. Please try again."
         ) from exc
 
     db.add(InterviewPlanRow(session_id=session.id, plan=plan.model_dump()))
     session.status = "ready"
-    session.llm_tokens_used = usage.total
     await db.commit()
+    await record_usage(db, session.id, user.id, usage)
     await save_state(
         InterviewState(
             session_id=str(session.id),
+            user_id=str(user.id),
             persona=body.persona,
             difficulty=body.difficulty,
             interview_type=body.interview_type,
@@ -178,6 +195,9 @@ async def get_session(session_id: uuid.UUID, user: CurrentUser, db: DB) -> Sessi
     turns = await db.scalars(select(Turn).where(Turn.session_id == s.id).order_by(Turn.idx))
     return SessionDetail(
         **_out(s).model_dump(),
+        llm_input_tokens=s.llm_input_tokens,
+        llm_output_tokens=s.llm_output_tokens,
+        llm_cost_usd=cost_usd(s.llm_input_tokens, s.llm_output_tokens),
         topics=[TopicOut(title=t.title, kind=t.kind) for t in plan.topics],
         turns=[
             TurnOut(
@@ -201,6 +221,7 @@ async def ws_token(session_id: uuid.UUID, user: CurrentUser, db: DB) -> WsToken:
     It is short-lived and scoped to one session, so a leaked URL is near-useless.
     """
     s = await owned_session(db, session_id, user.id)
+    await check_rate("ws", user.id, get_settings().ws_tokens_per_10_min, 600)
     if s.status not in ("ready", "active"):
         raise AppError(409, "session_not_open", f"Session is {s.status}")
     ttl = get_settings().ws_token_ttl_s

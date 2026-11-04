@@ -4,7 +4,7 @@ import logging
 import uuid
 from collections import defaultdict
 
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,6 +28,7 @@ from app.providers.base import track_usage
 from app.providers.registry import get_llm
 from app.schemas.ai import AnswerAssessment, CandidateProfile, InterviewPlan
 from app.schemas.report import ReportScores, TopicReport
+from app.services.usage import record_usage
 
 log = logging.getLogger(__name__)
 
@@ -140,9 +141,5 @@ async def _build(db: AsyncSession, report: Report) -> None:
     report.say_it_better = [b.model_dump() for b in better]
     report.status = "done"
     report.error = None
-    await db.execute(
-        update(InterviewSession)
-        .where(InterviewSession.id == session.id)
-        .values(llm_tokens_used=InterviewSession.llm_tokens_used + usage.total)
-    )
     await db.commit()
+    await record_usage(db, session.id, session.user_id, usage)

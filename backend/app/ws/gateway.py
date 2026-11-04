@@ -45,6 +45,7 @@ from app.providers.registry import get_live_llm, get_tts
 from app.redis_client import redis
 from app.schemas.ai import CandidateProfile as ProfileSchema
 from app.security import decode_token
+from app.services.limits import tokens_left_today
 from app.services.locks import redis_lock
 from app.services.reports import request_report
 from app.voice.latency import TurnTiming, record_latency
@@ -389,6 +390,20 @@ class InterviewConnection:
         return False
 
     async def _process_answer(self, state: InterviewState, a: AnswerIn) -> bool:
+        if state.user_id and await tokens_left_today(state.user_id) <= 0:
+            # Daily AI budget used up: close the interview politely instead of failing.
+            self.send(
+                p.out_error(
+                    "daily_tokens_exceeded",
+                    "You've reached today's AI usage limit, so we'll wrap up here.",
+                    recoverable=False,
+                )
+            )
+            utt = await self.engine.time_up(state)
+            if utt is not None:
+                await self._deliver(state, utt, None)
+            await self._ended("daily_limit")
+            return True
         self.send(p.out_thinking())
         try:
             utt = await self.engine.answer(state, a.text, a.key, a.started_at)

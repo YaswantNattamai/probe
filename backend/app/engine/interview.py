@@ -21,9 +21,11 @@ from app.engine.persona import PERSONAS
 from app.engine.phrasing import phrase_sentences
 from app.engine.policy import Action, PolicyInput, decide
 from app.models import InterviewSession, Turn, TurnAssessment
-from app.providers.base import LLMProvider, track_usage
+from app.providers.base import LLMProvider, Usage, track_usage
 from app.redis_client import redis
 from app.schemas.ai import AnswerAssessment, InterviewPlan, PlanTopic
+from app.services.limits import refund_minutes
+from app.services.usage import record_usage
 
 STATE_TTL_S = 6 * 3600
 RECENT_TURNS = 6
@@ -31,6 +33,7 @@ RECENT_TURNS = 6
 
 class InterviewState(BaseModel):
     session_id: str
+    user_id: str = ""
     persona: str
     difficulty: str
     interview_type: str
@@ -93,7 +96,7 @@ class Utterance:
     opening: bool = False
     focus_is_claim: bool = False
     candidate_turn_id: uuid.UUID | None = None  # the answer this utterance responds to
-    tokens: int = 0
+    usage: Usage | None = None
 
     @property
     def ends_interview(self) -> bool:
@@ -178,7 +181,7 @@ class InterviewEngine:
                 challenge_claims_first=PERSONAS[state.persona].challenge_claims_first,
             )
         )
-        await self._add_tokens(state, usage.total)
+        await self._add_usage(state, usage)
         question = topic.opening_question
         if decision.action == Action.NEXT_TOPIC:
             state.topic_index += 1
@@ -235,7 +238,7 @@ class InterviewEngine:
                 focus_is_claim=utt.focus_is_claim,
             ):
                 yield sentence
-        utt.tokens = usage.total
+        utt.usage = usage
 
     async def finish_utterance(
         self,
@@ -258,7 +261,8 @@ class InterviewEngine:
             None,
             interrupted=interrupted,
         )
-        await self._add_tokens(state, utt.tokens)
+        if utt.usage is not None:
+            await self._add_usage(state, utt.usage)
         state.recent = [*state.recent, ("Interviewer", spoken)][-RECENT_TURNS:]
         state.current_question = spoken
         if utt.ends_interview:
@@ -327,21 +331,19 @@ class InterviewEngine:
         state.next_turn_idx = idx + 1
         return turn.id
 
-    async def _add_tokens(self, state: InterviewState, tokens: int) -> None:
-        if tokens:
+    async def _add_usage(self, state: InterviewState, usage: Usage) -> None:
+        if usage.total and state.user_id:
             async with self.sessions() as db:
-                await db.execute(
-                    update(InterviewSession)
-                    .where(InterviewSession.id == uuid.UUID(state.session_id))
-                    .values(llm_tokens_used=InterviewSession.llm_tokens_used + tokens)
-                )
-                await db.commit()
+                await record_usage(db, uuid.UUID(state.session_id), uuid.UUID(state.user_id), usage)
 
     async def _finish(self, state: InterviewState) -> None:
         if state.status == "ended":
             return
         self.resume(state)  # close any open pause interval so elapsed time is final
         state.status = "ended"
+        if state.user_id:  # minutes were reserved up front; give back what wasn't used
+            unused_min = (state.duration_s - state.elapsed_s(self.clock())) / 60
+            await refund_minutes(state.user_id, unused_min)
         async with self.sessions() as db:
             await db.execute(
                 update(InterviewSession)

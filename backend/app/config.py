@@ -43,6 +43,15 @@ class Settings(BaseSettings):
     tts_voice: Path = REPO_ROOT / "models" / "piper" / "en_US-lessac-medium.onnx"
     models_dir: Path = REPO_ROOT / "models"
 
+    # Abuse and cost control (app/services/limits.py)
+    sessions_per_hour: int = 10
+    ws_tokens_per_10_min: int = 30
+    daily_interview_minutes: int = 90
+    daily_llm_tokens: int = 300_000
+    # USD per 1M tokens: 0 on the free tier; set from your provider's pricing page.
+    llm_price_input_per_m: float = 0.0
+    llm_price_output_per_m: float = 0.0
+
     storage_dir: Path = REPO_ROOT / "storage"
     max_resume_bytes: int = 5 * 1024 * 1024
     max_resume_pages: int = 4
