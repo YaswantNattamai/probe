@@ -59,7 +59,7 @@ HEARTBEAT_TIMEOUT_S = 45.0  # the client pings every 15 s
 TIMER_INTERVAL_S = 5.0
 MAX_QUEUED_PARTIALS = 20  # backpressure: beyond this many queued messages, partials are dropped
 _CLOSE = object()
-_BACKGROUND: set[asyncio.Task[None]] = set()
+_BACKGROUND: set[asyncio.Task[Any]] = set()  # strong refs to fire-and-forget tasks
 # Live connections in this process: used for the task-leak check and graceful shutdown.
 ACTIVE_CONNECTIONS: set["InterviewConnection"] = set()
 
@@ -429,7 +429,12 @@ class InterviewConnection:
         a.timing.decided = time.perf_counter()
         line = await self._deliver(state, utt, a.timing)
         if utt.candidate_turn_id is not None:
-            stages = await record_latency(SessionLocal, utt.candidate_turn_id, a.timing)
+            # Telemetry must survive the client disconnecting right after the reply (a load
+            # test lost a third of its records this way), so it runs shielded (as in D19).
+            rec = asyncio.create_task(record_latency(SessionLocal, utt.candidate_turn_id, a.timing))
+            _BACKGROUND.add(rec)
+            rec.add_done_callback(_BACKGROUND.discard)
+            stages = await asyncio.shield(rec)
             log.info("turn latency", extra={"session_id": self.session_id, **stages})
         if line.ended:
             await self._ended("completed")

@@ -24,3 +24,4 @@ Thumbs.db
 .vscode/
 eval/results/*.log
 eval/results/latest.json
+loadtest/results/*_pool*.json

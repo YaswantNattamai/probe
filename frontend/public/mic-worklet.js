@@ -1,9 +1,11 @@
-// AudioWorklet: microphone -> 16 kHz mono PCM16 frames of 20 ms (320 samples).
+// AudioWorklet: microphone -> 16 kHz mono PCM16 frames of 40 ms (640 samples).
+// 40 ms rather than 20 ms halves the per-frame overhead on the server; load tests showed
+// ~2x lower CPU and latency at 100 sessions (docs/PERFORMANCE.md).
 // Runs on the audio rendering thread. `sampleRate` is the AudioContext's rate (a global in
 // AudioWorkletGlobalScope). If the context already runs at 16 kHz the browser has resampled
 // for us; otherwise we resample with linear interpolation.
 const TARGET_RATE = 16000
-const FRAME = 320
+const FRAME = 640
 
 class MicProcessor extends AudioWorkletProcessor {
   constructor() {

@@ -23,6 +23,9 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+asyncpg://probe:probe@localhost:5433/probe"
     redis_url: str = "redis://localhost:6379/0"
+    # Each voice turn does several short DB writes; sized from load tests (docs/PERFORMANCE.md).
+    db_pool_size: int = 20
+    db_max_overflow: int = 20
 
     llm_provider: Literal["fake", "gemini"] = "fake"
     stt_provider: Literal["fake", "whisper"] = "fake"

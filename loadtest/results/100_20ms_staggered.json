@@ -1,0 +1,26 @@
+{
+  "sessions": 100,
+  "turns_measured": 300,
+  "errors": 0,
+  "error_samples": [],
+  "server_processing_ms": {
+    "p50": 2008.2,
+    "p95": 2345.8,
+    "max": 2417.9
+  },
+  "client_voice_to_voice_ms": {
+    "p50": 2755.1,
+    "p95": 3093.8
+  },
+  "endpoint_ms_p50": 740.0,
+  "cpu_percent_mean": 91.9,
+  "cpu_percent_per_session": 0.92,
+  "rss_idle_mb": 189.4,
+  "rss_peak_mb": 211.3,
+  "rss_per_session_mb": 0.22,
+  "wall_s": 20.5,
+  "loadgen_cpu_percent_mean": 41.6,
+  "cpu_count": 16,
+  "frame_ms": 20,
+  "stagger_s": 5.0
+}
