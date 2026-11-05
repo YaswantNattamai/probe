@@ -1,3 +1,7 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "probe"
 version = "0.1.0"
@@ -23,6 +27,7 @@ dependencies = [
     "google-genai==3.5.0",
     "httpx==0.28.1",
     "pyyaml==6.0.3",
+    "numpy==2.5.5",
 ]
 
 [project.optional-dependencies]
@@ -33,6 +38,10 @@ voice = [
     "nvidia-cublas-cu12==12.9.2.10; sys_platform == 'win32' or sys_platform == 'linux'",
     "nvidia-cudnn-cu12==9.28.1.4; sys_platform == 'win32' or sys_platform == 'linux'",
 ]
+loadtest = [
+    "psutil==7.2.2",
+    "matplotlib==3.11.2",
+]
 dev = [
     "pytest==9.2.0",
     "pytest-asyncio==1.5.0",
@@ -40,6 +49,13 @@ dev = [
     "mypy==2.4.1",
     "types-PyYAML==6.0.12.20261113",
 ]
+
+[tool.setuptools.packages.find]
+# Only the application package; alembic/ (migrations) and tests/ are not part of the wheel.
+include = ["app*"]
+
+[tool.setuptools.package-data]
+app = ["eval/*.yaml"]
 
 [tool.ruff]
 line-length = 100

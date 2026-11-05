@@ -1,5 +1,5 @@
 name: CI
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 
 jobs:
   backend:
@@ -23,6 +23,8 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.13" }
       - run: pip install -e ".[dev]"
+      # Real speech-model tests (PROBE_SPEECH_TESTS=1) need GPU/model downloads; CI runs the
+      # fake-provider suite, which covers the pipeline logic end to end.
       - run: ruff check app tests && ruff format --check app tests
       - run: mypy app
       - run: pytest -q

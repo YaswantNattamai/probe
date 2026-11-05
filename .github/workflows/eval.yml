@@ -1,0 +1,43 @@
+name: LLM judge eval
+
+# Gates prompt, rubric and model changes on agreement with the hand-labelled answers
+# (docs/EVAL.md). Runs only when those change, or manually, because a full run uses
+# ~13 minutes of rate-limited LLM quota. Needs the GEMINI_API_KEY repository secret.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - backend/app/engine/prompts.py
+      - backend/app/engine/assessment.py
+      - backend/app/eval/**
+      - eval/**
+      - .github/workflows/eval.yml
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      LLM_PROVIDER: gemini
+      LLM_MODEL: gemini-3.5-flash-lite
+      LLM_THINKING_LEVEL: minimal
+      JWT_SECRET: ci-only-secret-not-used-anywhere-else
+    defaults:
+      run: { working-directory: backend }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip without an API key
+        if: env.GEMINI_API_KEY == ''
+        run: echo "::notice::GEMINI_API_KEY secret is not set; eval skipped"
+      - uses: actions/setup-python@v5
+        if: env.GEMINI_API_KEY != ''
+        with: { python-version: "3.13" }
+      - if: env.GEMINI_API_KEY != ''
+        run: pip install -e .
+      - name: Agreement with labels must stay above thresholds
+        if: env.GEMINI_API_KEY != ''
+        run: python ../eval/run_eval.py --min-accuracy 0.80 --max-mae 0.60 --rpm 14
+      - uses: actions/upload-artifact@v4
+        if: always() && env.GEMINI_API_KEY != ''
+        with: { name: eval-results, path: eval/results/latest.json }
