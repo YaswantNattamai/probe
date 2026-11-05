@@ -1,12 +1,13 @@
 """FastAPI application entrypoint."""
 
 import asyncio
-from collections.abc import AsyncIterator
+import time
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
 
-from app import metrics  # noqa: F401 - registers Prometheus metrics at startup
+from app import metrics
 from app.api import auth, health, reports, resumes, sessions
 from app.config import get_settings
 from app.db import engine
@@ -35,6 +36,21 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="Probe", version="0.1.0", lifespan=lifespan)
 install_error_handlers(app)
+
+
+@app.middleware("http")
+async def http_metrics(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    start = time.perf_counter()
+    response = await call_next(request)
+    # Label by route template (/sessions/{session_id}), never the raw path: bounded cardinality.
+    route = getattr(request.scope.get("route"), "path", "unmatched")
+    metrics.HTTP_REQUESTS.labels(request.method, route, str(response.status_code)).inc()
+    metrics.HTTP_LATENCY.labels(request.method, route).observe(time.perf_counter() - start)
+    return response
+
+
 app.include_router(health.router)
 app.include_router(auth.router)
 app.include_router(resumes.router)

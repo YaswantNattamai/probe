@@ -12,7 +12,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.models import TurnLatency
 
-_BUCKETS = (0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0, 10.0)
+# Fine low buckets: most server-side stages take 1-50 ms, and histogram_quantile can only
+# interpolate within a bucket (with 50 ms as the first bound every fast p95 read as 47.5 ms).
+_BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0, 10.0)
 TURN_STAGE = Histogram(
     "probe_turn_stage_seconds", "Per-stage turn latency", ["stage"], buckets=_BUCKETS
 )

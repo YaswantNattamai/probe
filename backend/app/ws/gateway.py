@@ -39,6 +39,7 @@ from app.engine.interview import (
     load_state,
     save_state,
 )
+from app.metrics import WS_CONNECTIONS
 from app.models import CandidateProfile, InterviewSession, Turn
 from app.providers.base import ProviderError, TTSProvider
 from app.providers.registry import get_live_llm, get_tts
@@ -173,6 +174,7 @@ class InterviewConnection:
 
     async def run(self) -> None:
         ACTIVE_CONNECTIONS.add(self)
+        WS_CONNECTIONS.inc()
         self.tasks = [
             asyncio.create_task(self.receive_loop(), name="receive_loop"),
             asyncio.create_task(self.engine_loop(), name="engine_loop"),
@@ -201,6 +203,7 @@ class InterviewConnection:
             await self._on_disconnect()
         finally:
             ACTIVE_CONNECTIONS.discard(self)
+            WS_CONNECTIONS.dec()
 
     def send(self, msg: dict[str, Any] | bytes) -> None:
         self.outbox.put_nowait(msg)
