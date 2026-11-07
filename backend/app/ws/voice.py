@@ -16,6 +16,7 @@ import asyncio
 import logging
 import time
 import uuid
+from collections import deque
 from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Any
 
@@ -34,7 +35,7 @@ class VoiceInput:
     def __init__(
         self,
         send: Callable[[dict[str, Any]], None],
-        submit_answer: Callable[[str, float, TurnTiming], Awaitable[None]],
+        submit_answer: Callable[[str, float, TurnTiming, dict[str, float]], Awaitable[None]],
         on_failure: Callable[[str], Awaitable[None]],
         vocabulary: list[str],
         on_barge_in: Callable[[str, float], None],
@@ -57,6 +58,12 @@ class VoiceInput:
         # consumes audio in order, so any partial arriving meanwhile belongs to an OLD
         # utterance and must not steer the endpointer for the current one.
         self.finals_pending = 0
+        # Turns that ended but whose final transcript hasn't arrived, in order. Each carries
+        # its own timing and speech stats, so a new turn can't overwrite the previous one's.
+        self.ended: deque[tuple[float, TurnTiming, dict[str, float]]] = deque()
+        self.speech_ms = 0.0  # speech inside the current turn (VAD frames)
+        self.response_delay_s: float | None = None
+        self.playback_done_at: float | None = None  # monotonic
 
     # --- interviewer playback state -----------------------------------------------------------
 
@@ -71,6 +78,7 @@ class VoiceInput:
     def playback_finished(self, utterance_id: str) -> None:
         if self.speaking_utterance == utterance_id:
             self.speaking_utterance = None
+            self.playback_done_at = time.monotonic()
 
     @property
     def interviewer_speaking(self) -> bool:
@@ -81,11 +89,13 @@ class VoiceInput:
     # --- microphone audio (called from receive_loop) ------------------------------------------
 
     def on_audio(self, chunk: bytes) -> None:
-        events = [
-            ev
-            for is_speech in self.splitter.push(chunk)
-            if (ev := self.endpointer.feed(is_speech, self.splitter.frame_ms)) is not None
-        ]
+        events = []
+        for is_speech in self.splitter.push(chunk):
+            if is_speech and self.in_turn:
+                self.speech_ms += self.splitter.frame_ms
+            ev = self.endpointer.feed(is_speech, self.splitter.frame_ms)
+            if ev is not None:
+                events.append(ev)
         for ev in events:
             if ev == EndpointEvent.SPEECH_STARTED and not self.in_turn:
                 if self.interviewer_speaking:
@@ -96,6 +106,12 @@ class VoiceInput:
                     assert uid is not None
                     began = time.monotonic() - self.endpointer.cfg.min_speech_ms / 1000
                     self.on_barge_in(uid, began)
+                began = time.monotonic() - self.endpointer.cfg.min_speech_ms / 1000
+                self.response_delay_s = (
+                    began - self.playback_done_at if self.playback_done_at is not None else None
+                )
+                self.playback_done_at = None
+                self.speech_ms = float(self.endpointer.cfg.min_speech_ms)
                 self.in_turn = True
                 self.turn_started_at = time.time()
                 self.timing = TurnTiming(mode="voice")
@@ -114,6 +130,10 @@ class VoiceInput:
             self.timing.speech_end = now - self.endpointer.end_detected_after_ms / 1000
             self.timing.endpoint = now
             self.in_turn = False
+            speech: dict[str, float] = {"speech_s": round(self.speech_ms / 1000, 2)}
+            if self.response_delay_s is not None:
+                speech["response_delay_s"] = round(max(0.0, self.response_delay_s), 2)
+            self.ended.append((self.turn_started_at, self.timing, speech))
             self.finals_pending += 1
             self.stt_in.put_nowait(b"")  # end of utterance -> final transcript
 
@@ -137,13 +157,15 @@ class VoiceInput:
                     )
                     continue
                 self.finals_pending = max(0, self.finals_pending - 1)
-                timing, self.timing = self.timing, None
+                started_at, timing, speech = (
+                    self.ended.popleft() if self.ended else (time.time(), None, {})
+                )
                 text = event.text.strip()
                 if not text:
                     continue  # noise that looked like speech
                 timing = timing or TurnTiming(mode="voice")
                 timing.final = time.perf_counter()
-                await self.submit_answer(text, self.turn_started_at, timing)
+                await self.submit_answer(text, started_at, timing, speech)
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001 - degrade to text mode, never end the session

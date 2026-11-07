@@ -17,6 +17,9 @@ class Settings(BaseSettings):
 
     app_env: Literal["development", "test", "production"] = "development"
     jwt_secret: str = Field(min_length=16)
+    # Secure (HTTPS-only) cookies. Defaults to on in production; can be forced off to test the
+    # production images over plain http://localhost.
+    cookie_secure: bool | None = None
     access_token_ttl_s: int = 15 * 60
     refresh_token_ttl_s: int = 7 * 24 * 3600
     ws_token_ttl_s: int = 60

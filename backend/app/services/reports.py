@@ -59,6 +59,23 @@ async def request_report(
     return report
 
 
+LONG_PAUSE_S = 3.0
+
+
+def _turn_text(t: Turn) -> TurnText:
+    """Voice answers carry real timing. A pause over 3 s can only happen before an answer
+    starts, since 0.7-1.5 s of silence inside an answer already ends the turn."""
+    speech = t.speech or {}
+    delay = speech.get("response_delay_s")
+    return TurnText(
+        t.idx,
+        t.speaker,
+        t.text,
+        speech_s=speech.get("speech_s") or None,
+        long_pauses=None if delay is None else int(delay > LONG_PAUSE_S),
+    )
+
+
 def _mean(values: list[int | None] | list[float | None]) -> float | None:
     real = [v for v in values if v is not None]
     return round(sum(real) / len(real), 2) if real else None
@@ -135,7 +152,7 @@ async def _build(db: AsyncSession, report: Report) -> None:
         overall=overall,
         overall_score=_mean(list(overall.values())),
     )
-    metrics = compute_delivery([TurnText(t.idx, t.speaker, t.text) for t in turns])
+    metrics = compute_delivery([_turn_text(t) for t in turns])
     report.scores = report_scores.model_dump()
     report.metrics = metrics.model_dump()
     report.say_it_better = [b.model_dump() for b in better]

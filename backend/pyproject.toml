@@ -21,7 +21,7 @@ dependencies = [
     "pyjwt==2.15.1",
     "argon2-cffi==25.1.0",
     "python-multipart==0.0.34",
-    "pymupdf==2.1",
+    "pymupdf==2.1",  # installed WITHOUT its optional layout-ML deps in images (requirements.lock)
     "prometheus-client==0.26.0",
     "python-json-logger==4.2.0",
     "google-genai==3.5.0",
@@ -36,8 +36,11 @@ voice = [
     "faster-whisper==1.2.1",
     "onnxruntime==1.32.0",
     "piper-tts==1.8.0",
-    "nvidia-cublas-cu12==12.9.2.10; sys_platform == 'win32' or sys_platform == 'linux'",
-    "nvidia-cudnn-cu12==9.28.1.4; sys_platform == 'win32' or sys_platform == 'linux'",
+]
+# CUDA runtime for GPU speech-to-text (~2.5 GB). Separate so CPU images stay small.
+gpu = [
+    "nvidia-cublas-cu12==12.9.2.10",
+    "nvidia-cudnn-cu12==9.28.1.4",
 ]
 loadtest = [
     "psutil==7.2.2",

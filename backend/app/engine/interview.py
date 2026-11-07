@@ -144,7 +144,12 @@ class InterviewEngine:
         )
 
     async def answer(
-        self, state: InterviewState, text: str, idempotency_key: str, started_at: float
+        self,
+        state: InterviewState,
+        text: str,
+        idempotency_key: str,
+        started_at: float,
+        speech: dict[str, float] | None = None,
     ) -> Utterance | None:
         """Assess one final candidate answer and decide what comes next (no wording yet).
         Returns None for a duplicate delivery."""
@@ -164,7 +169,15 @@ class InterviewEngine:
         with track_usage() as usage:
             assessment = await assess_answer(self.llm, topic, state.current_question, text)
         cand_id = await self._save_turn(
-            state, "candidate", text, idempotency_key, started_at, now, None, assessment
+            state,
+            "candidate",
+            text,
+            idempotency_key,
+            started_at,
+            now,
+            None,
+            assessment,
+            speech=speech,
         )
         state.recent = [*state.recent, ("Candidate", text)][-RECENT_TURNS:]
         decision = decide(
@@ -308,6 +321,7 @@ class InterviewEngine:
         action: str | None,
         assessment: AnswerAssessment | None,
         interrupted: bool = False,
+        speech: dict[str, float] | None = None,
     ) -> uuid.UUID:
         idx = state.next_turn_idx
         async with self.sessions() as db:
@@ -322,6 +336,7 @@ class InterviewEngine:
                 ended_at=_ts(ended_at),
                 idempotency_key=key,
                 interrupted=interrupted,
+                speech=speech,
             )
             db.add(turn)
             await db.flush()

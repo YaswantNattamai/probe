@@ -154,6 +154,7 @@ class AnswerIn:
     key: str  # idempotency key
     started_at: float  # wall clock, for the stored turn
     timing: TurnTiming
+    speech: dict[str, float] | None = None  # voice: speaking time, delay before answering
 
 
 class InterviewConnection:
@@ -409,7 +410,7 @@ class InterviewConnection:
             return True
         self.send(p.out_thinking())
         try:
-            utt = await self.engine.answer(state, a.text, a.key, a.started_at)
+            utt = await self.engine.answer(state, a.text, a.key, a.started_at, a.speech)
         except ProviderError as exc:
             # The LLM wrapper has already retried. Pause rather than hang or lose the answer.
             log.warning(
@@ -548,8 +549,11 @@ class InterviewConnection:
         task = asyncio.create_task(self.voice.run(), name="voice_task")
         self.tasks.append(task)
 
-    async def _voice_answer(self, text: str, started_at: float, timing: TurnTiming) -> None:
-        await self.inbox.put(("answer", AnswerIn(text, new_turn_id(), started_at, timing)))
+    async def _voice_answer(
+        self, text: str, started_at: float, timing: TurnTiming, speech: dict[str, float]
+    ) -> None:
+        answer = AnswerIn(text, new_turn_id(), started_at, timing, speech)
+        await self.inbox.put(("answer", answer))
 
     async def _voice_failed(self, reason: str) -> None:
         await self.inbox.put(("stt_failed", reason))

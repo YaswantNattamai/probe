@@ -233,3 +233,48 @@ async def test_audio_rejected_outside_voice_mode(
     await ws.until("interviewer.speaking.end")
     await ws.conn.send(silence(0.02))
     assert (await ws.recv())["code"] == "unsupported"
+
+
+async def test_voice_answers_record_speech_time_and_report_has_pace(
+    voice: tuple[str, WS, list[dict[str, object]]],
+    fake_speech: tuple[FakeSTT, FakeTTS],
+    user_client: AsyncClient,
+) -> None:
+    from tests.helpers import run_jobs
+
+    sid, ws, opening = voice
+    stt, _ = fake_speech
+    stt.queue(ANSWER, "Short second answer about the design choices I made.")
+    await finish_playback(ws, opening)
+    await speak(ws, tone(1.2) + silence(1.0))
+    reply = await ws.until("interviewer.speaking.end")
+    await finish_playback(ws, reply)
+    # A long think before answering. (Frames are sent faster than real time here, so the
+    # 250 ms speech-confirmation offset is subtracted without having elapsed: wait 3.5 s.)
+    await asyncio.sleep(3.5)
+    await speak(ws, tone(1.0) + silence(1.0))
+    await ws.until("interviewer.speaking.end")
+
+    async with SessionLocal() as db:
+        answers = list(
+            await db.scalars(
+                select(Turn)
+                .where(Turn.session_id == uuid.UUID(sid), Turn.speaker == "candidate")
+                .order_by(Turn.idx)
+            )
+        )
+    assert [a.text for a in answers] == [
+        ANSWER,
+        "Short second answer about the design choices I made.",
+    ]
+    first, second = answers[0].speech, answers[1].speech
+    assert first is not None and second is not None
+    assert abs(first["speech_s"] - 1.2) < 0.15 and abs(second["speech_s"] - 1.0) < 0.15
+    assert second["response_delay_s"] > 3.0 > first["response_delay_s"]
+
+    await ws.send({"type": "session.end"})
+    await ws.until("session.ended")
+    await run_jobs()
+    metrics = (await user_client.get(f"/sessions/{sid}/report")).json()["metrics"]
+    assert metrics["avg_wpm"] is not None and metrics["avg_wpm"] > 100
+    assert metrics["long_pauses"] == 1

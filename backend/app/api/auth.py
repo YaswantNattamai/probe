@@ -30,7 +30,7 @@ class UserOut(BaseModel):
 
 def _set_auth_cookies(response: Response, user_id: uuid.UUID) -> None:
     s = get_settings()
-    secure = s.app_env == "production"
+    secure = s.cookie_secure if s.cookie_secure is not None else s.app_env == "production"
     response.set_cookie(
         ACCESS_COOKIE,
         create_token(user_id, "access", s.access_token_ttl_s),

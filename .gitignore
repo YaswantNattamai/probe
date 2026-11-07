@@ -25,3 +25,4 @@ Thumbs.db
 eval/results/*.log
 eval/results/latest.json
 loadtest/results/*_pool*.json
+deploy/.env.prod

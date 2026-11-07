@@ -1,0 +1,72 @@
+# Production stack on a single host (e.g. one EC2 instance). See docs/DEPLOY_AWS.md.
+#
+#   cp deploy/.env.prod.example deploy/.env.prod   # fill in secrets
+#   docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod \
+#     --profile selfhosted-db up -d --build
+#
+# With managed databases (RDS + ElastiCache), set DATABASE_URL/REDIS_URL in .env.prod and
+# leave out `--profile selfhosted-db`.
+name: probe
+
+x-backend: &backend
+  image: probe-api:${PROBE_TAG:-latest}
+  build:
+    context: ..
+    dockerfile: deploy/backend.Dockerfile
+    args: { VOICE: "${PROBE_VOICE:-false}" }
+  env_file: .env.prod
+  restart: unless-stopped
+  volumes: ["storage:/data/storage"]
+  depends_on:
+    postgres: { condition: service_healthy, required: false }
+    redis: { condition: service_healthy, required: false }
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    profiles: ["selfhosted-db"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: probe
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: probe
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U probe"], interval: 5s, retries: 10 }
+
+  redis:
+    image: redis:7-alpine
+    profiles: ["selfhosted-db"]
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: ["redisdata:/data"]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 10 }
+
+  migrate:  # one-off: apply migrations before the API starts (never from every replica)
+    <<: *backend
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+
+  api:
+    <<: *backend
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  worker:
+    <<: *backend
+    command: ["arq", "app.jobs.worker.WorkerSettings"]
+    healthcheck: { disable: true }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  web:
+    image: probe-web:${PROBE_TAG:-latest}
+    build: { context: .., dockerfile: deploy/frontend.Dockerfile }
+    restart: unless-stopped
+    ports: ["${PROBE_HTTP_PORT:-80}:80"]
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  redisdata:
+  storage:

@@ -1,0 +1,16 @@
+**/.venv
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+.git
+models
+storage
+frontend/dist
+eval/results
+loadtest/results
+docs/perf
+.env
+.env.*
+deploy/.env.prod
