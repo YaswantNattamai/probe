@@ -6,13 +6,14 @@ from collections import Counter
 from datetime import datetime
 
 from fastapi import APIRouter, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from app.deps import ACCESS_COOKIE, DB, REFRESH_COOKIE, CurrentUser
 from app.errors import AppError, not_found
 from app.eval.delivery import DeliveryMetrics
 from app.eval.rubric import DIMENSIONS
+from app.metrics import FEEDBACK
 from app.models import AuditLog, InterviewSession, Report, Turn, TurnAssessment, User
 from app.redis_client import redis
 from app.schemas.report import ReportOut, ReportScores, SayItBetterItem
@@ -42,6 +43,7 @@ def _out(r: Report) -> ReportOut:
         if r.say_it_better is not None
         else None,
         shared=r.share_token is not None,
+        useful=None if r.useful_rating is None else bool(r.useful_rating),
     )
 
 
@@ -72,6 +74,23 @@ async def retry_report(report_id: uuid.UUID, user: CurrentUser, db: DB) -> Repor
     r.status, r.error = "pending", None
     await db.commit()
     await request_report(db, session, retry=True)
+    return _out(r)
+
+
+class RatingIn(BaseModel):
+    useful: bool
+    comment: str | None = Field(default=None, max_length=500)
+
+
+@router.post("/reports/{report_id}/rating")
+async def rate_report(report_id: uuid.UUID, body: RatingIn, user: CurrentUser, db: DB) -> ReportOut:
+    """ "Was this feedback useful?" Re-rating overwrites (people change their minds)."""
+    r = await _owned_report(db, report_id, user.id)
+    if r.status != "done":
+        raise AppError(409, "report_not_ready", "Report is not ready yet")
+    r.useful_rating, r.useful_comment = int(body.useful), body.comment
+    await db.commit()
+    FEEDBACK.labels(str(body.useful).lower()).inc()
     return _out(r)
 
 

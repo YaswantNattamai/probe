@@ -146,6 +146,7 @@ export interface ReportOut {
   metrics: DeliveryMetrics | null
   say_it_better: SayItBetterItem[] | null
   shared: boolean
+  useful: boolean | null
 }
 
 export interface HistoryOut {

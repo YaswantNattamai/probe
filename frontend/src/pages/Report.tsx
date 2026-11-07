@@ -197,7 +197,33 @@ export default function Report() {
         </div>
       </div>
       <ReportView report={report} />
+      <RateFeedback report={report} onRated={setReport} />
     </div>
+  )
+}
+
+function RateFeedback({ report, onRated }: { report: ReportOut; onRated: (r: ReportOut) => void }) {
+  const [askWhy, setAskWhy] = useState(false)
+  const [comment, setComment] = useState('')
+  async function rate(useful: boolean, why?: string) {
+    onRated(await api<ReportOut>('POST', `/reports/${report.id}/rating`, { useful, comment: why || null }))
+    setAskWhy(false)
+  }
+  return (
+    <Card className="flex flex-wrap items-center gap-3">
+      <span className="text-sm font-medium">Was this feedback useful?</span>
+      <Button variant={report.useful === true ? 'primary' : 'secondary'} onClick={() => rate(true)}>Yes</Button>
+      <Button variant={report.useful === false ? 'primary' : 'secondary'} onClick={() => setAskWhy(true)}>No</Button>
+      {report.useful !== null && !askWhy && <span className="text-sm text-slate-500">Thanks for telling us.</span>}
+      {askWhy && (
+        <div className="flex w-full gap-2">
+          <input className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm" maxLength={500}
+            placeholder="What was missing or wrong? (optional)" value={comment}
+            onChange={(e) => setComment(e.target.value)} />
+          <Button onClick={() => rate(false, comment)}>Send</Button>
+        </div>
+      )}
+    </Card>
   )
 }
 

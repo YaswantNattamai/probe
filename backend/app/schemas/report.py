@@ -73,3 +73,4 @@ class ReportOut(BaseModel):
     metrics: DeliveryMetrics | None
     say_it_better: list[SayItBetterItem] | None
     shared: bool
+    useful: bool | None = None

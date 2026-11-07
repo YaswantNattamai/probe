@@ -55,7 +55,10 @@ class Settings(BaseSettings):
     llm_price_input_per_m: float = 0.0
     llm_price_output_per_m: float = 0.0
 
+    storage_backend: Literal["local", "s3"] = "local"
     storage_dir: Path = REPO_ROOT / "storage"
+    s3_bucket: str = ""
+    aws_region: str = "ap-south-1"
     max_resume_bytes: int = 5 * 1024 * 1024
     max_resume_pages: int = 4
 
@@ -64,6 +67,10 @@ class Settings(BaseSettings):
         # Fail at startup with a clear message rather than on the first request.
         if self.llm_provider == "gemini" and not (self.gemini_api_key and self.llm_model):
             raise ValueError("LLM_PROVIDER=gemini requires GEMINI_API_KEY and LLM_MODEL in .env")
+        if self.storage_backend == "s3" and not self.s3_bucket:
+            raise ValueError("STORAGE_BACKEND=s3 requires S3_BUCKET")
+        if self.app_env == "production" and self.jwt_secret.startswith("change-me"):
+            raise ValueError("Set a real JWT_SECRET in production")
         return self
 
 

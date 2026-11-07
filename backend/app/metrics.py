@@ -19,3 +19,5 @@ HTTP_LATENCY = Histogram(
     ["method", "route"],
     buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30),
 )
+FEEDBACK = Counter("probe_feedback_total", "Report usefulness ratings", ["useful"])
+SESSIONS_COMPLETED = Counter("probe_sessions_completed_total", "Interviews that ended", ["reason"])

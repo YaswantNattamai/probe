@@ -39,7 +39,7 @@ from app.engine.interview import (
     load_state,
     save_state,
 )
-from app.metrics import WS_CONNECTIONS
+from app.metrics import SESSIONS_COMPLETED, WS_CONNECTIONS
 from app.models import CandidateProfile, InterviewSession, Turn
 from app.providers.base import ProviderError, TTSProvider
 from app.providers.registry import get_live_llm, get_tts
@@ -598,6 +598,7 @@ class InterviewConnection:
             session = await db.get(InterviewSession, uuid.UUID(self.session_id))
             assert session is not None
             report = await request_report(db, session)
+        SESSIONS_COMPLETED.labels(reason).inc()
         self.send(p.out_ended(reason, str(report.id)))
 
     async def _transcript(self) -> list[dict[str, Any]]:
