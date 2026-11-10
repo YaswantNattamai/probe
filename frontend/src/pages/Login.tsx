@@ -29,7 +29,7 @@ export default function Login() {
   return (
     <div className="mx-auto mt-16 max-w-sm">
       <h1 className="mb-1 text-2xl font-semibold">Probe</h1>
-      <p className="mb-6 text-sm text-slate-600">
+      <p className="mb-6 text-sm text-slate-600 dark:text-slate-400">
         Practise talking about your own projects with an AI interviewer.
       </p>
       <Card>
@@ -45,7 +45,7 @@ export default function Login() {
           <Button type="submit" disabled={busy} className="w-full">
             {mode === 'login' ? 'Log in' : 'Create account'}
           </Button>
-          <button type="button" className="w-full text-sm text-indigo-700"
+          <button type="button" className="w-full text-sm text-indigo-700 dark:text-indigo-300"
             onClick={() => setMode(mode === 'login' ? 'register' : 'login')}>
             {mode === 'login' ? 'New here? Create an account' : 'Have an account? Log in'}
           </button>

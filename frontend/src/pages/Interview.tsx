@@ -172,7 +172,7 @@ export default function Interview() {
     return (
       <Card className="mx-auto max-w-md space-y-3 text-center">
         <p className="font-medium">Voice interview</p>
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-slate-600 dark:text-slate-400">
           Use headphones if you can. Speak naturally; the interviewer replies once you pause.
         </p>
         <Button onClick={startVoice}>Start</Button>
@@ -185,7 +185,7 @@ export default function Interview() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <div className="text-sm text-slate-600">
+        <div className="text-sm text-slate-600 dark:text-slate-400">
           {conn === 'reconnecting' ? 'Reconnecting…' : conn === 'closed' && !ended ? 'Disconnected' : ''}
         </div>
         <div className="flex items-center gap-3">
@@ -206,19 +206,19 @@ export default function Interview() {
         {lines.map((l, i) => (
           <div key={i} className={l.speaker === 'interviewer' ? 'mr-12' : 'ml-12 text-right'}>
             <div className={`inline-block rounded-xl px-4 py-2 text-sm ${
-              l.speaker === 'interviewer' ? 'bg-slate-100' : 'bg-indigo-600 text-white'}`}>
+              l.speaker === 'interviewer' ? 'bg-slate-100 dark:bg-slate-800' : 'bg-indigo-600 text-white'}`}>
               {l.text}
             </div>
           </div>
         ))}
         {partial && (
           <div className="ml-12 text-right">
-            <div className="inline-block rounded-xl bg-indigo-100 px-4 py-2 text-sm italic text-indigo-900">{partial}</div>
+            <div className="inline-block rounded-xl bg-indigo-100 dark:bg-indigo-900 px-4 py-2 text-sm italic text-indigo-900 dark:text-indigo-100">{partial}</div>
           </div>
         )}
-        {thinking && <div className="text-sm italic text-slate-500">Interviewer is thinking…</div>}
-        {speaking && <div className="text-sm text-indigo-700">Interviewer is speaking…</div>}
-        {paused && !ended && <div className="text-sm text-amber-700">Paused. The clock is stopped.</div>}
+        {thinking && <div className="text-sm italic text-slate-500 dark:text-slate-400">Interviewer is thinking…</div>}
+        {speaking && <div className="text-sm text-indigo-700 dark:text-indigo-300">Interviewer is speaking…</div>}
+        {paused && !ended && <div className="text-sm text-amber-700 dark:text-amber-400">Paused. The clock is stopped.</div>}
         <div ref={bottom} />
       </Card>
 
@@ -227,12 +227,12 @@ export default function Interview() {
       {ended ? (
         <Card>
           <p className="font-medium">Interview finished{ended === 'time_up' ? ' (time is up)' : ''}.</p>
-          <Link className="text-sm font-medium text-indigo-700" to={`/interviews/${id}/report`}>
+          <Link className="text-sm font-medium text-indigo-700 dark:text-indigo-300" to={`/interviews/${id}/report`}>
             See your feedback report →
           </Link>
         </Card>
       ) : mode === 'voice' ? (
-        <p className="text-center text-sm text-slate-500">
+        <p className="text-center text-sm text-slate-500 dark:text-slate-400">
           {micOn ? 'Listening. Pause for a moment when you have finished your answer.' : 'Turn on the microphone to answer.'}
         </p>
       ) : (

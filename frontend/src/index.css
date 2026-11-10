@@ -1,5 +1,27 @@
 @import "tailwindcss";
 
+/* Dark mode is class-based (html.dark) so the user can override the OS setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Colours used outside Tailwind classes (SVG charts). Dark steps are chosen for the dark
+   surface, not inverted: the series blue is lighter so it keeps contrast on near-black. */
+:root {
+  --chart-series: #2a78d6;
+  --chart-grid: #e7e6e2;
+  --chart-axis: #52514e;
+  --chart-crosshair: #c3c2b7;
+  --chart-marker-ring: #ffffff;
+  color-scheme: light;
+}
+html.dark {
+  --chart-series: #3987e5;
+  --chart-grid: #2c2c2a;
+  --chart-axis: #a8a79f;
+  --chart-crosshair: #5f5e58;
+  --chart-marker-ring: #0f172a;
+  color-scheme: dark; /* native form controls, scrollbars and date pickers follow */
+}
+
 body {
-  @apply bg-slate-50 text-slate-900 antialiased;
+  @apply bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
 }

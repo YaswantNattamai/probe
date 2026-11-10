@@ -72,10 +72,10 @@ export default function Profile() {
     <div className="space-y-6">
       <Card>
         <h2 className="mb-2 font-semibold">1. Upload your resume</h2>
-        <p className="mb-3 text-sm text-slate-600">Text-based PDF, at most 5 MB and 4 pages.</p>
+        <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">Text-based PDF, at most 5 MB and 4 pages.</p>
         <input type="file" accept="application/pdf"
           onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
-        {parsing && <p className="mt-3 text-sm text-indigo-700">Reading your resume…</p>}
+        {parsing && <p className="mt-3 text-sm text-indigo-700 dark:text-indigo-300">Reading your resume…</p>}
         {resume?.status === 'failed' && <ErrorText error={resume.error} />}
         <ErrorText error={error} />
       </Card>
@@ -85,13 +85,13 @@ export default function Profile() {
           <div className="flex items-center justify-between">
             <div>
               <h2 className="font-semibold">2. Review your profile</h2>
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-slate-600 dark:text-slate-400">
                 The interviewer only asks about what is here. Fix anything the AI got wrong.
                 {meta && ` (version ${meta.version}, ${meta.origin})`}
               </p>
             </div>
             <div className="flex items-center gap-3">
-              {saved && <span className="text-sm text-green-700">Saved</span>}
+              {saved && <span className="text-sm text-green-700 dark:text-green-400">Saved</span>}
               <Button onClick={save}>Save profile</Button>
             </div>
           </div>
@@ -112,7 +112,7 @@ export default function Profile() {
               </Button>
             </div>
             {profile.projects.map((p, i) => (
-              <div key={i} className="space-y-2 rounded-lg border border-slate-200 p-3">
+              <div key={i} className="space-y-2 rounded-lg border border-slate-200 dark:border-slate-800 p-3">
                 <div className="grid gap-2 sm:grid-cols-3">
                   <Field label="Name"><Input value={p.name} onChange={(e) => setProject(i, { name: e.target.value })} /></Field>
                   <Field label="Your role"><Input value={p.role} onChange={(e) => setProject(i, { role: e.target.value })} /></Field>
@@ -143,7 +143,7 @@ export default function Profile() {
               </Button>
             </div>
             {profile.experience.map((x, i) => (
-              <div key={i} className="space-y-2 rounded-lg border border-slate-200 p-3">
+              <div key={i} className="space-y-2 rounded-lg border border-slate-200 dark:border-slate-800 p-3">
                 <div className="grid gap-2 sm:grid-cols-2">
                   <Field label="Organization"><Input value={x.organization} onChange={(e) => setExp(i, { organization: e.target.value })} /></Field>
                   <Field label="Role"><Input value={x.role} onChange={(e) => setExp(i, { role: e.target.value })} /></Field>

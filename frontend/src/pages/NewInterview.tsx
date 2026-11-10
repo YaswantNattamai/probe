@@ -4,7 +4,7 @@ import { api } from '../lib/api'
 import { INTERVIEW_TYPES, type SessionDetail } from '../lib/types'
 import { Button, Card, ErrorText, Field } from '../ui'
 
-const select = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm'
+const select = 'w-full bg-white dark:bg-slate-950 rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm'
 
 export default function NewInterview() {
   const navigate = useNavigate()
@@ -62,7 +62,7 @@ export default function NewInterview() {
           {[true, false].map((v) => (
             <button key={String(v)} type="button" onClick={() => setVoice(v)}
               className={`flex-1 rounded-lg border px-3 py-2 text-sm ${voice === v
-                ? 'border-indigo-600 bg-indigo-50 text-indigo-800' : 'border-slate-300'}`}>
+                ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-200' : 'border-slate-300 dark:border-slate-700'}`}>
               {v ? 'Speaking (voice)' : 'Typing (text)'}
             </button>
           ))}

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { BrowserRouter, Navigate, NavLink, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './lib/auth'
+import { ThemeToggle } from './lib/theme'
 import History from './pages/History'
 import Interview from './pages/Interview'
 import Interviews from './pages/Interviews'
@@ -17,11 +18,17 @@ function Protected({ children }: { children: ReactNode }) {
 
 function Nav() {
   const { user, logout } = useAuth()
-  if (!user) return null
+  if (!user) {
+    return (
+      <div className="mx-auto flex max-w-4xl justify-end px-4 pt-4">
+        <ThemeToggle />
+      </div>
+    )
+  }
   const link = ({ isActive }: { isActive: boolean }) =>
-    `text-sm ${isActive ? 'font-semibold text-indigo-700' : 'text-slate-600'}`
+    `text-sm ${isActive ? 'font-semibold text-indigo-700 dark:text-indigo-300' : 'text-slate-600 dark:text-slate-400'}`
   return (
-    <header className="border-b border-slate-200 bg-white">
+    <header className="border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
       <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
         <span className="font-semibold">Probe</span>
         <nav className="flex items-center gap-5">
@@ -29,7 +36,8 @@ function Nav() {
           <NavLink to="/interviews" end className={link}>Interviews</NavLink>
           <NavLink to="/interviews/new" className={link}>New interview</NavLink>
           <NavLink to="/history" className={link}>Progress</NavLink>
-          <button className="text-sm text-slate-500" onClick={logout}>Log out</button>
+          <ThemeToggle />
+          <button className="text-sm text-slate-500 dark:text-slate-400" onClick={logout}>Log out</button>
         </nav>
       </div>
     </header>

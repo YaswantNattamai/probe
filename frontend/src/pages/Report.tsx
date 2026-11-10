@@ -12,10 +12,10 @@ const LABEL: Record<Dimension, string> = {
 function ScoreBar({ label, value }: { label: string; value: number | null }) {
   return (
     <div className="flex items-center gap-3 text-sm">
-      <span className="w-24 text-slate-600">{label}</span>
-      <div className="h-2 flex-1 rounded bg-slate-100" role="img" aria-label={`${label} ${value ?? 'not scored'} of 5`}>
+      <span className="w-24 text-slate-600 dark:text-slate-400">{label}</span>
+      <div className="h-2 flex-1 rounded bg-slate-100 dark:bg-slate-800" role="img" aria-label={`${label} ${value ?? 'not scored'} of 5`}>
         {value !== null && (
-          <div className="h-2 rounded-r bg-[#2a78d6]" style={{ width: `${(value / 5) * 100}%` }} />
+          <div className="h-2 rounded-r bg-[#2a78d6] dark:bg-[#3987e5]" style={{ width: `${(value / 5) * 100}%` }} />
         )}
       </div>
       <span className="w-10 text-right font-medium tabular-nums">{value ?? '–'}</span>
@@ -25,10 +25,10 @@ function ScoreBar({ label, value }: { label: string; value: number | null }) {
 
 function Tile({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <div className="rounded-lg border border-slate-200 p-3">
-      <div className="text-xs text-slate-500">{label}</div>
+    <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-3">
+      <div className="text-xs text-slate-500 dark:text-slate-400">{label}</div>
       <div className="text-xl font-semibold tabular-nums">{value}</div>
-      {hint && <div className="text-xs text-slate-500">{hint}</div>}
+      {hint && <div className="text-xs text-slate-500 dark:text-slate-400">{hint}</div>}
     </div>
   )
 }
@@ -39,7 +39,7 @@ function WithPlaceholders({ text }: { text: string }) {
     <>
       {text.split(/(\[[^\]]+\])/).map((part, i) =>
         part.startsWith('[')
-          ? <mark key={i} className="rounded bg-amber-100 px-1 text-amber-900">{part}</mark>
+          ? <mark key={i} className="rounded bg-amber-100 dark:bg-amber-900 px-1 text-amber-900 dark:text-amber-100">{part}</mark>
           : <span key={i}>{part}</span>,
       )}
     </>
@@ -56,7 +56,7 @@ export function ReportView({ report }: { report: ReportOut }) {
         <div className="flex items-baseline justify-between">
           <h2 className="font-semibold">Overall</h2>
           <span className="text-3xl font-semibold tabular-nums">
-            {s.overall_score ?? '–'}<span className="text-base text-slate-500"> / 5</span>
+            {s.overall_score ?? '–'}<span className="text-base text-slate-500 dark:text-slate-400"> / 5</span>
           </span>
         </div>
         {DIMENSIONS.map((d) => <ScoreBar key={d} label={LABEL[d]} value={s.overall[d]} />)}
@@ -71,12 +71,12 @@ export function ReportView({ report }: { report: ReportOut }) {
           <Tile label="Pace" value={m.avg_wpm ? `${m.avg_wpm}` : '–'} hint={m.avg_wpm ? 'words/min' : 'voice mode only'} />
         </div>
         {m.top_fillers.length > 0 && (
-          <p className="mt-3 text-sm text-slate-600">
+          <p className="mt-3 text-sm text-slate-600 dark:text-slate-400">
             Most used: {m.top_fillers.map(([w, n]) => `"${w}" ×${n}`).join(', ')}
           </p>
         )}
         {m.answers.some((a) => a.rambling) && (
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
             Your longest answer ran {m.longest_answer_words} words. Aim for under ~250 when speaking.
           </p>
         )}
@@ -90,9 +90,9 @@ export function ReportView({ report }: { report: ReportOut }) {
             return (
               <div key={d} className="space-y-1">
                 <ScoreBar label={LABEL[d]} value={sc.score} />
-                <p className="ml-27 text-sm text-slate-600">{sc.justification}</p>
+                <p className="ml-27 text-sm text-slate-600 dark:text-slate-400">{sc.justification}</p>
                 {sc.evidence.map((q, i) => (
-                  <blockquote key={i} className="ml-27 border-l-2 border-slate-300 pl-3 text-sm italic text-slate-700">
+                  <blockquote key={i} className="ml-27 border-l-2 border-slate-300 dark:border-slate-700 pl-3 text-sm italic text-slate-700 dark:text-slate-300">
                     “{q}”
                   </blockquote>
                 ))}
@@ -106,22 +106,22 @@ export function ReportView({ report }: { report: ReportOut }) {
         <Card className="space-y-5">
           <div>
             <h2 className="font-semibold">Say it better</h2>
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-slate-600 dark:text-slate-400">
               Rewrites of your weakest answers using only what you said and what's on your profile.
-              Fill in the <mark className="rounded bg-amber-100 px-1">highlighted</mark> parts with your real numbers.
+              Fill in the <mark className="rounded bg-amber-100 dark:bg-amber-900 px-1">highlighted</mark> parts with your real numbers.
             </p>
           </div>
           {report.say_it_better.map((item) => (
-            <div key={item.turn_idx} className="space-y-2 border-t border-slate-100 pt-4 text-sm">
-              <p className="text-slate-500">Q: {item.question}</p>
+            <div key={item.turn_idx} className="space-y-2 border-t border-slate-100 dark:border-slate-800 pt-4 text-sm">
+              <p className="text-slate-500 dark:text-slate-400">Q: {item.question}</p>
               <p><span className="font-medium">You said:</span> {item.original}</p>
               <p><span className="font-medium">Missing:</span> {item.missing.join(', ')}</p>
               {item.improved_answer ? (
-                <p className="rounded-lg bg-indigo-50 p-3">
+                <p className="rounded-lg bg-indigo-50 dark:bg-indigo-950 p-3">
                   <span className="font-medium">Stronger: </span><WithPlaceholders text={item.improved_answer} />
                 </p>
               ) : (
-                <p className="text-slate-500">
+                <p className="text-slate-500 dark:text-slate-400">
                   No rewrite shown: the draft included details you never mentioned, so it was withheld.
                 </p>
               )}
@@ -187,9 +187,9 @@ export default function Report() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <Link to="/history" className="text-sm text-indigo-700">← Progress</Link>
+        <Link to="/history" className="text-sm text-indigo-700 dark:text-indigo-300">← Progress</Link>
         <div className="flex items-center gap-3">
-          {shareUrl && <input readOnly value={shareUrl} className="w-72 rounded border px-2 py-1 text-xs"
+          {shareUrl && <input readOnly value={shareUrl} className="w-72 rounded border border-slate-300 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-950"
             onFocus={(e) => e.target.select()} />}
           <Button variant="secondary" onClick={toggleShare}>
             {report.shared ? 'Stop sharing' : 'Create share link'}
@@ -214,10 +214,10 @@ function RateFeedback({ report, onRated }: { report: ReportOut; onRated: (r: Rep
       <span className="text-sm font-medium">Was this feedback useful?</span>
       <Button variant={report.useful === true ? 'primary' : 'secondary'} onClick={() => rate(true)}>Yes</Button>
       <Button variant={report.useful === false ? 'primary' : 'secondary'} onClick={() => setAskWhy(true)}>No</Button>
-      {report.useful !== null && !askWhy && <span className="text-sm text-slate-500">Thanks for telling us.</span>}
+      {report.useful !== null && !askWhy && <span className="text-sm text-slate-500 dark:text-slate-400">Thanks for telling us.</span>}
       {askWhy && (
         <div className="flex w-full gap-2">
-          <input className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm" maxLength={500}
+          <input className="flex-1 bg-white dark:bg-slate-950 rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm" maxLength={500}
             placeholder="What was missing or wrong? (optional)" value={comment}
             onChange={(e) => setComment(e.target.value)} />
           <Button onClick={() => rate(false, comment)}>Send</Button>
@@ -236,7 +236,7 @@ export function SharedReport() {
   }, [token])
   return (
     <div className="space-y-4">
-      <p className="text-sm text-slate-500">Shared Probe interview report (read-only)</p>
+      <p className="text-sm text-slate-500 dark:text-slate-400">Shared Probe interview report (read-only)</p>
       <ErrorText error={error} />
       {report && <ReportView report={report} />}
     </div>
