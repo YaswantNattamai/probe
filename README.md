@@ -108,7 +108,7 @@ app and proxying `/api` and `/ws`, and a compose file for a single host. A step-
 |---|---|
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | components, data flow, where state lives |
 | [PROTOCOL](docs/PROTOCOL.md) | WebSocket protocol v1, audio frame format, failure behaviour |
-| [DECISIONS](docs/DECISIONS.md) | 30 design decisions with trade-offs, and the bugs that shaped them |
+| [DECISIONS](docs/DECISIONS.md) | 31 design decisions with trade-offs, and the bugs that shaped them |
 | [PERFORMANCE](docs/PERFORMANCE.md) | speech benchmarks, latency budget, load tests, dashboards |
 | [EVAL](docs/EVAL.md) | how the LLM judge is evaluated, results and limitations |
 | [DEPLOY_AWS](docs/DEPLOY_AWS.md) | production deployment |
@@ -118,7 +118,7 @@ app and proxying `/api` and `/ws`, and a compose file for a single host. A step-
 
 FastAPI · WebSockets · Pydantic v2 · SQLAlchemy 2 (async) + Alembic · PostgreSQL · Redis · ARQ ·
 Google Gemini (`google-genai`) · faster-whisper · Silero VAD (ONNX) · Piper · React + TypeScript + Vite +
-Tailwind · Prometheus + Grafana · Docker · GitHub Actions.
+Tailwind (light/dark themes) · Prometheus + Grafana · Docker · GitHub Actions.
 
 ## Known limitations
 
