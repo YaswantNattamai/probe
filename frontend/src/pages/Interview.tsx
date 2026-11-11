@@ -32,6 +32,7 @@ export default function Interview() {
   const [ended, setEnded] = useState<string | null>(null)
   const [remaining, setRemaining] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [takenOver, setTakenOver] = useState(false)
   const [draft, setDraft] = useState('')
 
   useEffect(() => {
@@ -110,6 +111,14 @@ export default function Interview() {
           setMicOn(false)
           break
         case 'error':
+          if (e.code === 'session_taken_over') {
+            setTakenOver(true)
+            mic.current?.stop()
+            setMicOn(false)
+            player.current?.flush()
+            setSpeaking(false)
+            setThinking(false)
+          }
           setError(e.message as string)
           break
       }
@@ -181,6 +190,17 @@ export default function Interview() {
   }
 
   const canType = conn === 'open' && !thinking && !paused && !ended
+  const connected = conn === 'open'
+
+  async function continueHere() {
+    setTakenOver(false)
+    setError(null)
+    try {
+      await socket.current?.reconnectNow()
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
 
   return (
     <div className="space-y-4">
@@ -191,14 +211,14 @@ export default function Interview() {
         <div className="flex items-center gap-3">
           {remaining !== null && !ended && <span className="font-mono text-lg">{fmt(remaining)}</span>}
           {mode === 'voice' && !ended && (
-            <Button variant={micOn ? 'danger' : 'primary'} onClick={toggleMic}>
+            <Button variant={micOn ? 'danger' : 'primary'} onClick={toggleMic} disabled={!connected}>
               {micOn ? 'Mute mic' : 'Start microphone'}
             </Button>
           )}
           {!ended && (paused
-            ? <Button variant="secondary" onClick={() => socket.current?.resume()}>Resume</Button>
-            : <Button variant="secondary" onClick={() => socket.current?.pause()}>Pause</Button>)}
-          {!ended && <Button variant="danger" onClick={() => socket.current?.end()}>End interview</Button>}
+            ? <Button variant="secondary" onClick={() => socket.current?.resume()} disabled={!connected}>Resume</Button>
+            : <Button variant="secondary" onClick={() => socket.current?.pause()} disabled={!connected}>Pause</Button>)}
+          {!ended && <Button variant="danger" onClick={() => socket.current?.end()} disabled={!connected}>End interview</Button>}
         </div>
       </div>
 
@@ -222,7 +242,19 @@ export default function Interview() {
         <div ref={bottom} />
       </Card>
 
-      <ErrorText error={error} />
+      {conn === 'closed' && !ended ? (
+        <Card className="space-y-3 border-amber-200 dark:border-amber-900">
+          <p className="font-medium">
+            {takenOver ? 'This interview was opened in another tab or window.' : 'You are disconnected from this interview.'}
+          </p>
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            Your answers so far are saved and the clock is paused. Continue here to pick up where you left off.
+          </p>
+          <Button onClick={continueHere}>Continue here</Button>
+        </Card>
+      ) : (
+        <ErrorText error={error} />
+      )}
 
       {ended ? (
         <Card>

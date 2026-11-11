@@ -39,12 +39,20 @@ export class InterviewSocket {
   async connect(): Promise<void> {
     this.handlers.onConnection(this.dropAt ? 'reconnecting' : 'connecting')
     const { token } = await api<{ token: string }>('POST', `/sessions/${this.sessionId}/ws-token`)
+    // close() may have been called while we waited for the token (React StrictMode mounts,
+    // unmounts and remounts effects in development). Opening anyway would create a second
+    // connection that "takes over" the session from the live one.
+    if (this.closedByUser) return
     const proto = location.protocol === 'https:' ? 'wss' : 'ws'
     const ws = new WebSocket(`${proto}://${location.host}/ws/interview/${this.sessionId}?token=${token}`)
     ws.binaryType = 'arraybuffer'
     this.ws = ws
 
     ws.onopen = () => {
+      if (this.closedByUser) {
+        ws.close(1000)
+        return
+      }
       this.dropAt = 0
       this.handlers.onConnection('open')
       this.send({ type: 'session.start', protocol_version: PROTOCOL_VERSION, mode: this.mode })
@@ -63,7 +71,8 @@ export class InterviewSocket {
     }
     ws.onclose = (ev) => {
       window.clearInterval(this.ping)
-      if (this.closedByUser || NO_RECONNECT_CODES.has(ev.code)) {
+      if (this.closedByUser) return // intentional (page left): don't touch the UI
+      if (NO_RECONNECT_CODES.has(ev.code)) {
         this.handlers.onConnection('closed')
         return
       }
@@ -75,6 +84,13 @@ export class InterviewSocket {
       this.handlers.onConnection('reconnecting')
       window.setTimeout(() => this.connect().catch(() => ws.onclose?.(ev)), 1000 + Math.random() * 1000)
     }
+  }
+
+  /** Connect again after a takeover or a lost connection ("Continue here"). */
+  async reconnectNow(): Promise<void> {
+    this.closedByUser = false
+    this.dropAt = 0
+    await this.connect()
   }
 
   answer(text: string): void {
