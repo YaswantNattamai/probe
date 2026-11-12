@@ -20,6 +20,13 @@ class Settings(BaseSettings):
     # Secure (HTTPS-only) cookies. Defaults to on in production; can be forced off to test the
     # production images over plain http://localhost.
     cookie_secure: bool | None = None
+    # Public URL prefix the browser uses to reach this API. Both the Vite dev server and the
+    # production nginx proxy serve it under /api. Cookie paths must use the PUBLIC path, or the
+    # browser won't send the refresh cookie (D33). Empty when clients call the API directly.
+    public_path_prefix: str = "/api"
+    # Background jobs re-queue themselves on a transient AI outage (e.g. Gemini 503 overload)
+    # instead of failing after a few seconds of retries (D34). Delay grows per attempt.
+    job_retry_delay_s: float = 30.0
     access_token_ttl_s: int = 15 * 60
     refresh_token_ttl_s: int = 7 * 24 * 3600
     ws_token_ttl_s: int = 60

@@ -4,7 +4,7 @@ import pymupdf
 from arq.worker import Worker
 
 from app.jobs.queue import get_queue
-from app.jobs.worker import WorkerSettings
+from app.jobs.worker import JOB_MAX_TRIES, WorkerSettings
 
 RESUME_LINES = [
     "Asha Rao",
@@ -54,6 +54,7 @@ async def run_jobs() -> None:
         functions=WorkerSettings.functions,
         redis_pool=await get_queue(),
         burst=True,
+        max_tries=JOB_MAX_TRIES,
         poll_delay=0.01,
         handle_signals=False,
     )

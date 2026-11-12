@@ -61,3 +61,31 @@ def test_token_type_claim_enforced() -> None:
     assert decode_token(tok, "ws")["sid"] == "s1"
     with pytest.raises(jwt.InvalidTokenError):
         decode_token(tok, "access")
+
+
+async def test_refresh_cookie_path_uses_the_public_prefix(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Behind the /api proxy the browser calls /api/auth/refresh; a cookie scoped to
+    /auth/refresh would never be sent, and sessions would die after 15 minutes."""
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "public_path_prefix", "/api")
+    r = await client.post("/auth/register", json={"email": "p@x.com", "password": "pw-123456"})
+    refresh = next(c for c in r.headers.get_list("set-cookie") if c.startswith("probe_refresh="))
+    assert "Path=/api/auth/refresh" in refresh
+
+
+async def test_expired_access_token_is_renewed_by_refresh(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.config import get_settings
+
+    await register(client)
+    monkeypatch.setattr(get_settings(), "access_token_ttl_s", -1)  # new access tokens are expired
+    assert (await client.post("/auth/refresh")).status_code == 200
+    client.cookies.delete("probe_access")
+    assert (await client.get("/auth/me")).status_code == 401
+    monkeypatch.setattr(get_settings(), "access_token_ttl_s", 900)
+    assert (await client.post("/auth/refresh")).status_code == 200  # refresh cookie still valid
+    assert (await client.get("/auth/me")).status_code == 200

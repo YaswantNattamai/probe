@@ -86,7 +86,7 @@ cd ../frontend && npm install && npm run dev        # terminal 3 -> http://local
 
 ```bash
 cd backend
-pytest -q                                   # 151 tests, fake providers, real Postgres/Redis
+pytest -q                                   # 156 tests, fake providers, real Postgres/Redis
 PROBE_SPEECH_TESTS=1 pytest tests/test_speech.py   # real Whisper/Silero/Piper
 python ../eval/run_eval.py                  # LLM-judge agreement vs labelled answers
 python ../loadtest/run.py --sessions 10 50 100 --server-pid <pid>   # see docs/PERFORMANCE.md
@@ -108,7 +108,7 @@ app and proxying `/api` and `/ws`, and a compose file for a single host. A step-
 |---|---|
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | components, data flow, where state lives |
 | [PROTOCOL](docs/PROTOCOL.md) | WebSocket protocol v1, audio frame format, failure behaviour |
-| [DECISIONS](docs/DECISIONS.md) | 32 design decisions with trade-offs, and the bugs that shaped them |
+| [DECISIONS](docs/DECISIONS.md) | 34 design decisions with trade-offs, and the bugs that shaped them |
 | [PERFORMANCE](docs/PERFORMANCE.md) | speech benchmarks, latency budget, load tests, dashboards |
 | [EVAL](docs/EVAL.md) | how the LLM judge is evaluated, results and limitations |
 | [DEPLOY_AWS](docs/DEPLOY_AWS.md) | production deployment |

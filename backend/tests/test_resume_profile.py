@@ -96,3 +96,12 @@ async def test_unexpected_job_crash_still_ends_in_failed_state(
     res = await upload(user_client, make_pdf(RESUME_LINES))
     await run_jobs()
     assert (await user_client.get(f"/resumes/{res['id']}")).json()["status"] == "failed"
+
+
+async def test_transient_ai_outage_requeues_the_resume_parse(
+    user_client: AsyncClient, fake_llm: FakeLLM
+) -> None:
+    fake_llm.queue(CandidateProfile, ProviderError("gemini", "503 overloaded", retryable=True))
+    res = await upload(user_client, make_pdf(RESUME_LINES))
+    await run_jobs()
+    assert (await user_client.get(f"/resumes/{res['id']}")).json()["status"] == "done"

@@ -9,6 +9,7 @@ from fastapi import APIRouter, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
+from app.api.auth import refresh_cookie_path
 from app.deps import ACCESS_COOKIE, DB, REFRESH_COOKIE, CurrentUser
 from app.errors import AppError, not_found
 from app.eval.delivery import DeliveryMetrics
@@ -222,4 +223,4 @@ async def delete_account(user: CurrentUser, db: DB, response: Response) -> None:
     if session_ids:
         await redis.delete(*[f"probe:session:{sid}:state" for sid in session_ids])
     response.delete_cookie(ACCESS_COOKIE)
-    response.delete_cookie(REFRESH_COOKIE, path="/auth/refresh")
+    response.delete_cookie(REFRESH_COOKIE, path=refresh_cookie_path())

@@ -16,6 +16,8 @@ os.environ.update(
         "STT_PROVIDER": "fake",
         "TTS_PROVIDER": "fake",
         "STORAGE_DIR": tempfile.mkdtemp(prefix="probe-test-"),
+        "PUBLIC_PATH_PREFIX": "",  # tests call the API directly, without the /api proxy
+        "JOB_RETRY_DELAY_S": "0",  # retried jobs run again immediately in tests
         # Generous limits by default; tests of the limits themselves lower them explicitly.
         "SESSIONS_PER_HOUR": "100000",
         "WS_TOKENS_PER_10_MIN": "100000",

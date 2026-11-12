@@ -14,6 +14,7 @@ from app.eval.rubric import Rubric, load_rubric
 from app.eval.say_it_better import AnswerForRewrite, pick_weakest, say_it_better, unsupported_claims
 from app.eval.scoring import score_topic
 from app.models import AuditLog, InterviewSession, User
+from app.providers.base import ProviderError
 from app.providers.fake_llm import FakeLLM
 from app.schemas.ai import AnswerAssessment, CandidateProfile, PlanTopic, Project
 from app.schemas.report import DimensionJudgement, SayItBetterDraft, TopicJudgement
@@ -285,3 +286,25 @@ async def test_delete_account_removes_everything(
         "/auth/login", json={"email": "a@example.com", "password": "correct-horse-1"}
     )
     assert login.status_code == 401
+
+
+async def test_transient_ai_outage_requeues_the_report_instead_of_failing(
+    user_client: AsyncClient, live_server: LiveServer, fake_llm: FakeLLM
+) -> None:
+    """Gemini's free tier returns 503 'overloaded' for minutes at a time; a few seconds of
+    in-call retries are not enough, so the job re-queues itself (D34)."""
+    sid, _ = await finished_interview(user_client, live_server)
+    fake_llm.queue(TopicJudgement, ProviderError("gemini", "503 overloaded", retryable=True))
+    await run_jobs()
+    assert (await user_client.get(f"/sessions/{sid}/report")).json()["status"] == "done"
+
+
+async def test_persistent_ai_outage_still_ends_in_failed_state(
+    user_client: AsyncClient, live_server: LiveServer, fake_llm: FakeLLM
+) -> None:
+    sid, _ = await finished_interview(user_client, live_server)
+    for _ in range(10):
+        fake_llm.queue(TopicJudgement, ProviderError("gemini", "503 overloaded", retryable=True))
+    await run_jobs()
+    rep = (await user_client.get(f"/sessions/{sid}/report")).json()
+    assert rep["status"] == "failed" and "try again" in rep["error"]

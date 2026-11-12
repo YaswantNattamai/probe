@@ -24,7 +24,7 @@ from app.models import (
     Turn,
     TurnAssessment,
 )
-from app.providers.base import track_usage
+from app.providers.base import ProviderError, track_usage
 from app.providers.registry import get_llm
 from app.schemas.ai import AnswerAssessment, CandidateProfile, InterviewPlan
 from app.schemas.report import ReportScores, TopicReport
@@ -81,7 +81,9 @@ def _mean(values: list[int | None] | list[float | None]) -> float | None:
     return round(sum(real) / len(real), 2) if real else None
 
 
-async def generate_report(report_id: uuid.UUID) -> str:
+async def generate_report(report_id: uuid.UUID, *, may_retry: bool = False) -> str:
+    """Returns "done", "failed", "skipped", or "retry" (transient AI outage and the caller
+    will re-run this job later; the report stays pending so the UI keeps waiting)."""
     async with SessionLocal() as db:
         report = await db.get(Report, report_id)
         if report is None or report.status == "done":
@@ -90,9 +92,17 @@ async def generate_report(report_id: uuid.UUID) -> str:
         await db.commit()
         try:
             await _build(db, report)
-        except Exception:  # noqa: BLE001 - the report must reach a terminal state
-            log.exception("report generation failed", extra={"report_id": str(report_id)})
+        except Exception as exc:  # noqa: BLE001 - the report must reach a terminal state
             await db.rollback()
+            if may_retry and isinstance(exc, ProviderError) and exc.retryable:
+                log.warning(
+                    "report generation hit a transient AI error; will retry",
+                    extra={"report_id": str(report_id), "err": str(exc)},
+                )
+                report.status = "pending"
+                await db.commit()
+                return "retry"
+            log.exception("report generation failed", extra={"report_id": str(report_id)})
             report.status = "failed"
             report.error = "We couldn't generate this report. Please try again later."
             await db.commit()

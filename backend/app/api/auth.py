@@ -15,7 +15,11 @@ from app.models import User
 from app.security import create_token, decode_token, hash_password, verify_password
 
 router = APIRouter(prefix="/auth", tags=["auth"])
-REFRESH_PATH = "/auth/refresh"
+
+
+def refresh_cookie_path() -> str:
+    """The browser only sends the refresh cookie to the refresh endpoint, at its PUBLIC path."""
+    return f"{get_settings().public_path_prefix}/auth/refresh"
 
 
 class Credentials(BaseModel):
@@ -46,7 +50,7 @@ def _set_auth_cookies(response: Response, user_id: uuid.UUID) -> None:
         httponly=True,
         secure=secure,
         samesite="strict",
-        path=REFRESH_PATH,  # the browser only sends it to the refresh endpoint
+        path=refresh_cookie_path(),  # sent only to the refresh endpoint
     )
 
 
@@ -91,7 +95,7 @@ async def refresh(request: Request, response: Response, db: DB) -> UserOut:
 @router.post("/logout", status_code=204)
 async def logout(response: Response) -> None:
     response.delete_cookie(ACCESS_COOKIE)
-    response.delete_cookie(REFRESH_COOKIE, path=REFRESH_PATH)
+    response.delete_cookie(REFRESH_COOKIE, path=refresh_cookie_path())
 
 
 @router.get("/me")
