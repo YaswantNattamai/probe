@@ -86,7 +86,7 @@ cd ../frontend && npm install && npm run dev        # terminal 3 -> http://local
 
 ```bash
 cd backend
-pytest -q                                   # 156 tests, fake providers, real Postgres/Redis
+pytest -q                                   # 157 tests, fake providers, real Postgres/Redis
 PROBE_SPEECH_TESTS=1 pytest tests/test_speech.py   # real Whisper/Silero/Piper
 python ../eval/run_eval.py                  # LLM-judge agreement vs labelled answers
 python ../loadtest/run.py --sessions 10 50 100 --server-pid <pid>   # see docs/PERFORMANCE.md

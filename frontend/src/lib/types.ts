@@ -63,6 +63,8 @@ export interface SessionOut {
   created_at: string
   started_at: string | null
   ended_at: string | null
+  report_id?: string | null
+  report_status?: 'pending' | 'processing' | 'done' | 'failed' | null
 }
 
 export interface SessionDetail extends SessionOut {

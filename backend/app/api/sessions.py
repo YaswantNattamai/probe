@@ -13,7 +13,7 @@ from app.deps import DB, CurrentUser
 from app.engine.interview import InterviewState, save_state
 from app.engine.plan import PlanError, generate_plan
 from app.errors import AppError, not_found
-from app.models import InterviewPlanRow, InterviewSession, Turn
+from app.models import InterviewPlanRow, InterviewSession, Report, Turn
 from app.providers.base import ProviderError, track_usage
 from app.providers.registry import get_llm
 from app.schemas.ai import CandidateProfile, Difficulty, InterviewPlan, InterviewType, Persona
@@ -49,6 +49,9 @@ class SessionOut(BaseModel):
     created_at: datetime
     started_at: datetime | None
     ended_at: datetime | None
+    # The list shows report progress inline: pending/processing -> "Generating report…".
+    report_id: uuid.UUID | None = None
+    report_status: str | None = None
 
 
 class TopicOut(BaseModel):
@@ -181,10 +184,22 @@ async def list_sessions(
 ) -> SessionPage:
     base = select(InterviewSession).where(InterviewSession.user_id == user.id)
     total = await db.scalar(select(func.count()).select_from(base.subquery()))
-    rows = await db.scalars(
-        base.order_by(InterviewSession.created_at.desc()).limit(limit).offset(offset)
+    rows = list(
+        await db.scalars(
+            base.order_by(InterviewSession.created_at.desc()).limit(limit).offset(offset)
+        )
     )
-    return SessionPage(items=[_out(s) for s in rows], total=total or 0, limit=limit, offset=offset)
+    reports = {
+        r.session_id: r
+        for r in await db.scalars(select(Report).where(Report.session_id.in_([s.id for s in rows])))
+    }
+    items = []
+    for s in rows:
+        out = _out(s)
+        if (r := reports.get(s.id)) is not None:
+            out.report_id, out.report_status = r.id, r.status
+        items.append(out)
+    return SessionPage(items=items, total=total or 0, limit=limit, offset=offset)
 
 
 @router.get("/{session_id}")

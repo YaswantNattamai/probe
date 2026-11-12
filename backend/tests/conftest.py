@@ -28,7 +28,7 @@ os.environ.update(
 os.environ.setdefault("JWT_SECRET", "test-secret-test-secret-test-secret")
 
 import asyncio  # noqa: E402
-from collections.abc import AsyncIterator  # noqa: E402
+from collections.abc import AsyncIterator, Iterator  # noqa: E402
 
 import asyncpg  # noqa: E402
 import pytest  # noqa: E402
@@ -103,13 +103,15 @@ async def user_client(client: AsyncClient) -> AsyncClient:
 
 
 @pytest.fixture
-def fake_llm() -> FakeLLM:
-    """The app's FakeLLM (inside its ResilientLLM wrapper), with a clean queue per test."""
+def fake_llm() -> Iterator[FakeLLM]:
+    """The app's FakeLLM (inside its ResilientLLM wrapper), with a clean queue per test.
+    Cleared again afterwards so unused scripted values can't leak into the next test."""
     llm = get_llm()
     assert isinstance(llm, ResilientLLM) and isinstance(llm.inner, FakeLLM)
     llm.inner._queued.clear()
     llm.inner.calls.clear()
-    return llm.inner
+    yield llm.inner
+    llm.inner._queued.clear()
 
 
 @pytest.fixture(scope="session")

@@ -308,3 +308,15 @@ async def test_persistent_ai_outage_still_ends_in_failed_state(
     await run_jobs()
     rep = (await user_client.get(f"/sessions/{sid}/report")).json()
     assert rep["status"] == "failed" and "try again" in rep["error"]
+
+
+async def test_interview_list_shows_report_progress(
+    user_client: AsyncClient, live_server: LiveServer
+) -> None:
+    sid, report_id = await finished_interview(user_client, live_server)
+    item = (await user_client.get("/sessions")).json()["items"][0]
+    assert item["id"] == sid and item["report_id"] == report_id
+    assert item["report_status"] == "pending"
+    await run_jobs()
+    item = (await user_client.get("/sessions")).json()["items"][0]
+    assert item["report_status"] == "done"
