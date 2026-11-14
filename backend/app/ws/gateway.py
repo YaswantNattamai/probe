@@ -31,6 +31,7 @@ from pydantic import ValidationError
 from sqlalchemy import select
 
 from app.db import SessionLocal
+from app.engine.cs_bank import concept_terms
 from app.engine.interview import (
     InterviewEngine,
     InterviewerLine,
@@ -40,11 +41,12 @@ from app.engine.interview import (
     save_state,
 )
 from app.metrics import SESSIONS_COMPLETED, WS_CONNECTIONS
-from app.models import CandidateProfile, InterviewSession, Turn
+from app.models import CandidateProfile, InterviewPlanRow, InterviewSession, Turn
 from app.providers.base import ProviderError, TTSProvider
 from app.providers.registry import get_live_llm, get_tts
 from app.redis_client import redis
 from app.schemas.ai import CandidateProfile as ProfileSchema
+from app.schemas.ai import InterviewPlan
 from app.security import decode_token
 from app.services.limits import tokens_left_today
 from app.services.locks import redis_lock
@@ -583,15 +585,23 @@ class InterviewConnection:
         )
 
     async def _vocabulary(self) -> list[str]:
-        """Terms from the candidate's profile that speech recognition should expect."""
+        """Terms speech recognition should expect: concept terms of the planned CS questions
+        first (only the first ~40 fit in Whisper's prompt), then the candidate's resume terms."""
         async with SessionLocal() as db:
             session = await db.get(InterviewSession, uuid.UUID(self.session_id))
             row = await db.get(CandidateProfile, session.profile_id) if session else None
-        if row is None:
-            return []
-        prof = ProfileSchema.model_validate(row.data)
-        terms = [x.name for x in prof.projects] + [x.organization for x in prof.experience]
-        terms += prof.skills + [t for x in prof.projects for t in x.tech_stack]
+            plan_row = await db.scalar(
+                select(InterviewPlanRow).where(
+                    InterviewPlanRow.session_id == uuid.UUID(self.session_id)
+                )
+            )
+        terms: list[str] = []
+        if plan_row is not None:
+            terms += concept_terms(InterviewPlan.model_validate(plan_row.plan))
+        if row is not None:
+            prof = ProfileSchema.model_validate(row.data)
+            terms += [x.name for x in prof.projects] + [x.organization for x in prof.experience]
+            terms += prof.skills + [t for x in prof.projects for t in x.tech_stack]
         return list(dict.fromkeys(t for t in terms if t))
 
     # --- misc ----------------------------------------------------------------------------------

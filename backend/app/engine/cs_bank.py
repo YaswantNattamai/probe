@@ -6,6 +6,7 @@ checks against are known to be correct. The LLM still phrases follow-ups live (D
 """
 
 import random
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -13,7 +14,7 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, Field, field_validator
 
-from app.schemas.ai import PlanTopic
+from app.schemas.ai import InterviewPlan, PlanTopic
 
 Subject = Literal["dbms", "os", "networks", "dsa", "oop"]
 SUBJECTS: tuple[Subject, ...] = ("dbms", "os", "networks", "dsa", "oop")
@@ -104,3 +105,21 @@ def pick_topics(
         )
         for t in picked
     ]
+
+
+# Acronyms and hyphenated technical terms (TCP, SYN-ACK, B-tree, 3NF) that speech recognition
+# tends to mishear. Plain lowercase jargon comes from the topic titles instead.
+_TECH_TOKEN = re.compile(r"\b(?:[A-Z]{2,}[\w-]*|[A-Za-z]+-[A-Za-z0-9+]+|\d[A-Z]{2,})\b")
+
+
+def concept_terms(plan: InterviewPlan) -> list[str]:
+    """Words a speech recogniser should expect for the plan's fundamentals questions, e.g.
+    'mutex and semaphore', 'SYN-ACK', 'B-tree', '3NF' (D35)."""
+    terms: list[str] = []
+    for t in plan.topics:
+        if t.kind != "fundamentals":
+            continue
+        terms.append(t.title.split(":", 1)[-1].strip())
+        for text in (t.opening_question, *t.probe_targets):
+            terms += _TECH_TOKEN.findall(text)
+    return list(dict.fromkeys(terms))
