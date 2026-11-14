@@ -1,0 +1,181 @@
+# CS fundamentals question bank (campus placement rounds).
+# Curated, not generated: the opening question and probe targets (what a strong answer must
+# explain) are fixed, so the judge assesses against correct concepts. Follow-ups are still
+# phrased live by the LLM. level: 1 = easy, 2 = medium, 3 = hard.
+version: 1
+subjects:
+  dbms:
+    label: DBMS
+    topics:
+      - title: "DBMS: ACID properties"
+        level: 1
+        question: What do the ACID properties of a transaction mean?
+        targets: [atomicity as all-or-nothing, consistency of constraints, isolation of concurrent transactions, durability after commit]
+      - title: "DBMS: normalization"
+        level: 1
+        question: What is normalization, and why do we normalize a database?
+        targets: [removing redundancy, update and insert anomalies, normal forms 1NF to 3NF, when to denormalize]
+      - title: "DBMS: indexing"
+        level: 2
+        question: How does a database index speed up queries, and what does it cost?
+        targets: [B-tree or B+ tree structure, faster lookups versus slower writes, extra storage, when not to index]
+      - title: "DBMS: joins"
+        level: 1
+        question: Can you explain the different types of SQL joins?
+        targets: [inner join, left and right outer join, full outer join, a concrete example]
+      - title: "DBMS: transaction isolation levels"
+        level: 3
+        question: What are transaction isolation levels, and what problems does each one prevent?
+        targets: [dirty read, non-repeatable read, phantom read, performance trade-off of stricter levels]
+      - title: "DBMS: keys"
+        level: 1
+        question: What is the difference between a primary key, a foreign key and a candidate key?
+        targets: [primary key uniquely identifies a row, foreign key references another table, candidate keys as possible primary keys, referential integrity]
+      - title: "DBMS: SQL versus NoSQL"
+        level: 2
+        question: When would you choose a NoSQL database over a relational one?
+        targets: [schema flexibility, horizontal scaling, consistency trade-offs, a concrete use case]
+      - title: "DBMS: deadlocks and locking"
+        level: 3
+        question: How can two transactions deadlock, and how do databases deal with it?
+        targets: [circular wait on locks, deadlock detection and victim rollback, lock ordering or timeouts, shared versus exclusive locks]
+  os:
+    label: Operating systems
+    topics:
+      - title: "OS: processes and threads"
+        level: 1
+        question: What is the difference between a process and a thread?
+        targets: [separate versus shared memory, context switch cost, communication between them, when to use each]
+      - title: "OS: deadlock"
+        level: 2
+        question: What is a deadlock, and how can it be prevented?
+        targets: [four necessary conditions, circular wait example, prevention or avoidance such as Banker's algorithm, detection and recovery]
+      - title: "OS: virtual memory and paging"
+        level: 2
+        question: How does virtual memory work?
+        targets: [pages and frames, page table translation, page faults, benefit of isolation and larger address space]
+      - title: "OS: CPU scheduling"
+        level: 1
+        question: Can you compare a few CPU scheduling algorithms?
+        targets: [FCFS, shortest job first, round robin with time quantum, trade-off between throughput and response time]
+      - title: "OS: mutex and semaphore"
+        level: 2
+        question: What is the difference between a mutex and a semaphore?
+        targets: [mutual exclusion and ownership, counting semaphore, race condition they prevent, an example use]
+      - title: "OS: thrashing"
+        level: 3
+        question: What is thrashing, and how does an operating system handle it?
+        targets: [too many page faults, working set, reducing the degree of multiprogramming, impact on CPU utilisation]
+      - title: "OS: system calls"
+        level: 1
+        question: What is a system call, and why do programs need them?
+        targets: [user mode versus kernel mode, examples like read or fork, trap into the kernel, protection]
+      - title: "OS: caching and memory hierarchy"
+        level: 3
+        question: Why do computers have a memory hierarchy, and how do caches exploit locality?
+        targets: [speed versus size trade-off, temporal locality, spatial locality, cache hit and miss]
+  networks:
+    label: Computer networks
+    topics:
+      - title: "Networks: TCP versus UDP"
+        level: 1
+        question: What is the difference between TCP and UDP?
+        targets: [connection-oriented with handshake, reliable ordered delivery, lower overhead of UDP, example uses of each]
+      - title: "Networks: what happens when you type a URL"
+        level: 2
+        question: What happens when you type a URL into a browser and press enter?
+        targets: [DNS resolution, TCP and TLS handshake, HTTP request and response, rendering the page]
+      - title: "Networks: OSI and TCP/IP layers"
+        level: 1
+        question: Can you walk me through the layers of the OSI or TCP/IP model?
+        targets: [layer names in order, responsibility of each layer, example protocol per layer, encapsulation]
+      - title: "Networks: HTTP versus HTTPS"
+        level: 1
+        question: How is HTTPS different from HTTP?
+        targets: [TLS encryption, certificates and authentication, integrity of data, handshake cost]
+      - title: "Networks: TCP three-way handshake"
+        level: 2
+        question: How does the TCP three-way handshake work, and why is it needed?
+        targets: [SYN, SYN-ACK, ACK, agreeing on sequence numbers]
+      - title: "Networks: congestion and flow control"
+        level: 3
+        question: What is the difference between flow control and congestion control in TCP?
+        targets: [receiver window, slow start, congestion window, reaction to packet loss]
+      - title: "Networks: DNS"
+        level: 2
+        question: How does DNS resolve a domain name?
+        targets: [recursive resolver, root and TLD servers, authoritative server, caching with TTL]
+      - title: "Networks: IP addressing and subnets"
+        level: 3
+        question: What is a subnet mask, and why do we use subnetting?
+        targets: [network and host portions, CIDR notation, smaller broadcast domains, efficient address use]
+  dsa:
+    label: Data structures and algorithms
+    topics:
+      - title: "DSA: arrays versus linked lists"
+        level: 1
+        question: When would you use a linked list instead of an array?
+        targets: [random access cost, insertion and deletion cost, memory layout and cache behaviour, a concrete use case]
+      - title: "DSA: hash tables"
+        level: 2
+        question: How does a hash table work?
+        targets: [hash function, collision handling, average O(1) lookup, resizing and load factor]
+      - title: "DSA: time complexity"
+        level: 1
+        question: What does Big-O notation tell us, and how would you find the complexity of a loop?
+        targets: [growth rate with input size, worst case, nested loops example, ignoring constants]
+      - title: "DSA: stacks and queues"
+        level: 1
+        question: What is the difference between a stack and a queue, and where is each used?
+        targets: [LIFO, FIFO, function call stack or undo, BFS or task scheduling]
+      - title: "DSA: binary search trees"
+        level: 2
+        question: How does a binary search tree work, and what can go wrong with it?
+        targets: [ordering property, O(log n) search when balanced, degrading to O(n) when skewed, self-balancing trees]
+      - title: "DSA: sorting algorithms"
+        level: 2
+        question: Can you compare merge sort and quicksort?
+        targets: [divide and conquer, time complexity in average and worst case, extra space, stability]
+      - title: "DSA: graph traversal"
+        level: 2
+        question: What is the difference between BFS and DFS, and when would you use each?
+        targets: [queue versus stack or recursion, shortest path in unweighted graphs, visiting order, cycle detection or topological sort]
+      - title: "DSA: dynamic programming"
+        level: 3
+        question: What is dynamic programming, and how do you recognise a problem that needs it?
+        targets: [overlapping subproblems, optimal substructure, memoization versus tabulation, an example problem]
+  oop:
+    label: Object-oriented programming
+    topics:
+      - title: "OOP: four pillars"
+        level: 1
+        question: What are the four pillars of object-oriented programming?
+        targets: [encapsulation, abstraction, inheritance, polymorphism]
+      - title: "OOP: overloading versus overriding"
+        level: 1
+        question: What is the difference between method overloading and method overriding?
+        targets: [same name different parameters, subclass redefines parent method, compile-time versus runtime polymorphism, an example]
+      - title: "OOP: abstract class versus interface"
+        level: 2
+        question: When would you use an abstract class instead of an interface?
+        targets: [shared implementation, multiple interfaces, contract versus partial implementation, an example]
+      - title: "OOP: composition versus inheritance"
+        level: 2
+        question: Why do people say to prefer composition over inheritance?
+        targets: [is-a versus has-a, tight coupling of inheritance, flexibility of composition, an example]
+      - title: "OOP: SOLID principles"
+        level: 3
+        question: Can you explain a few of the SOLID principles with examples?
+        targets: [single responsibility, open-closed, Liskov substitution, dependency inversion]
+      - title: "OOP: design patterns"
+        level: 3
+        question: Which design patterns have you used, and what problem does each solve?
+        targets: [a named pattern such as singleton or factory, the problem it solves, a drawback, where it was used]
+      - title: "OOP: constructors and object lifecycle"
+        level: 1
+        question: What is a constructor, and what happens when an object is created?
+        targets: [initialising state, default and parameterised constructors, memory allocation, destructor or garbage collection]
+      - title: "OOP: encapsulation in practice"
+        level: 2
+        question: Why do we make fields private and expose methods instead?
+        targets: [hiding internal state, enforcing invariants, freedom to change the implementation, an example]

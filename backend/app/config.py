@@ -58,6 +58,7 @@ class Settings(BaseSettings):
 
     # Abuse and cost control (app/services/limits.py)
     sessions_per_hour: int = 10
+    practice_per_hour: int = 30
     ws_tokens_per_10_min: int = 30
     daily_interview_minutes: int = 90
     daily_llm_tokens: int = 300_000

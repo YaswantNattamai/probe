@@ -39,6 +39,7 @@ class ScoredDimension(BaseModel):
     score: int | None  # None = the judge could not support a score with real evidence
     evidence: list[str]
     justification: str
+    applicable: bool = True  # False: the dimension doesn't apply to this kind of topic
 
 
 class TopicReport(BaseModel):

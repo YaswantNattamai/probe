@@ -7,7 +7,7 @@ no valid evidence gets score=None ("not enough evidence") instead of an unsuppor
 
 from app.engine.assessment import normalize
 from app.engine.prompts import topic_scoring_messages
-from app.eval.rubric import DIMENSIONS, Rubric
+from app.eval.rubric import DIMENSIONS, Rubric, applies
 from app.providers.base import LLMProvider
 from app.schemas.ai import PlanTopic
 from app.schemas.report import DimensionJudgement, ScoredDimension, TopicJudgement
@@ -20,10 +20,11 @@ def _valid_quotes(j: DimensionJudgement, candidate_text: str) -> list[str]:
     return [q for q in j.evidence_quotes if q.strip() and normalize(q.strip("\"'")) in hay]
 
 
-def _all_quotes_valid(t: TopicJudgement, candidate_text: str) -> bool:
+def _all_quotes_valid(t: TopicJudgement, candidate_text: str, kind: str) -> bool:
     return all(
         len(_valid_quotes(getattr(t, d), candidate_text)) == len(getattr(t, d).evidence_quotes)
         for d in DIMENSIONS
+        if applies(d, kind)
     )
 
 
@@ -35,11 +36,19 @@ async def score_topic(
     judgement: TopicJudgement | None = None
     for _ in range(MAX_ATTEMPTS):
         judgement = await llm.structured(messages, TopicJudgement, temperature=0.0)
-        if _all_quotes_valid(judgement, candidate_text):
+        if _all_quotes_valid(judgement, candidate_text, topic.kind):
             break
     assert judgement is not None
     scores: dict[str, ScoredDimension] = {}
     for d in DIMENSIONS:
+        if not applies(d, topic.kind):
+            scores[d] = ScoredDimension(
+                score=None,
+                evidence=[],
+                justification="Not applicable to concept questions.",
+                applicable=False,
+            )
+            continue
         j: DimensionJudgement = getattr(judgement, d)
         evidence = _valid_quotes(j, candidate_text)
         scores[d] = ScoredDimension(

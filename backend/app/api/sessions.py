@@ -10,8 +10,9 @@ from sqlalchemy import func, select
 
 from app.config import get_settings
 from app.deps import DB, CurrentUser
+from app.engine.cs_bank import Subject
 from app.engine.interview import InterviewState, save_state
-from app.engine.plan import PlanError, generate_plan
+from app.engine.plan import PlanError, build_plan
 from app.errors import AppError, not_found
 from app.models import InterviewPlanRow, InterviewSession, Report, Turn
 from app.providers.base import ProviderError, track_usage
@@ -37,6 +38,8 @@ class SessionCreate(BaseModel):
     difficulty: Difficulty = "medium"
     persona: Persona = "friendly"
     duration_minutes: int = Field(default=15, ge=5, le=45)
+    # CS fundamentals / mixed only: which subjects to ask about. Empty = all of them.
+    subjects: list[Subject] = Field(default_factory=list, max_length=5)
 
 
 class SessionOut(BaseModel):
@@ -49,6 +52,7 @@ class SessionOut(BaseModel):
     created_at: datetime
     started_at: datetime | None
     ended_at: datetime | None
+    subjects: list[str] = Field(default_factory=list)
     # The list shows report progress inline: pending/processing -> "Generating report…".
     report_id: uuid.UUID | None = None
     report_status: str | None = None
@@ -98,6 +102,7 @@ def _out(s: InterviewSession) -> SessionOut:
         created_at=s.created_at,
         started_at=s.started_at,
         ended_at=s.ended_at,
+        subjects=list(s.subjects or []),
     )
 
 
@@ -106,6 +111,23 @@ async def owned_session(db: DB, session_id: uuid.UUID, user_id: uuid.UUID) -> In
     if s is None or s.user_id != user_id:
         raise not_found("Session")
     return s
+
+
+RECENT_SESSIONS_FOR_VARIETY = 5
+
+
+async def _recently_asked_titles(db: DB, user_id: uuid.UUID) -> set[str]:
+    """Topic titles from the user's last few interviews, so repeat practice gets new questions."""
+    recent = (
+        select(InterviewSession.id)
+        .where(InterviewSession.user_id == user_id)
+        .order_by(InterviewSession.created_at.desc())
+        .limit(RECENT_SESSIONS_FOR_VARIETY)
+    )
+    plans = await db.scalars(
+        select(InterviewPlanRow.plan).where(InterviewPlanRow.session_id.in_(recent))
+    )
+    return {t.get("title", "") for p in plans for t in p.get("topics", [])}
 
 
 @router.post("", status_code=201)
@@ -123,6 +145,9 @@ async def create_session(body: SessionCreate, user: CurrentUser, db: DB) -> Sess
         raise AppError(422, "no_projects", "Add at least one project or experience to your profile")
 
     duration_s = body.duration_minutes * 60
+    asks_fundamentals = body.interview_type in ("cs_fundamentals", "mixed")
+    subjects: list[str] = list(dict.fromkeys(body.subjects)) if asks_fundamentals else []
+    recently_asked = await _recently_asked_titles(db, user.id) if asks_fundamentals else set()
     await reserve_minutes(user.id, body.duration_minutes)
     session = InterviewSession(
         user_id=user.id,
@@ -131,6 +156,7 @@ async def create_session(body: SessionCreate, user: CurrentUser, db: DB) -> Sess
         difficulty=body.difficulty,
         persona=body.persona,
         duration_s=duration_s,
+        subjects=subjects,
         status="planning",
     )
     db.add(session)
@@ -138,8 +164,14 @@ async def create_session(body: SessionCreate, user: CurrentUser, db: DB) -> Sess
 
     try:
         with track_usage() as usage:
-            plan = await generate_plan(
-                get_llm(), profile, body.interview_type, body.difficulty, duration_s
+            plan = await build_plan(
+                get_llm(),
+                profile,
+                body.interview_type,
+                body.difficulty,
+                duration_s,
+                subjects=subjects,
+                recently_asked=recently_asked,
             )
     except (PlanError, ProviderError) as exc:
         log.warning(

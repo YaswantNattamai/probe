@@ -8,6 +8,14 @@ from pydantic import BaseModel, field_validator
 
 DIMENSIONS = ("clarity", "depth", "ownership", "impact", "structure")
 
+# "What did YOU decide" and "what was the measurable result" don't apply to explaining a
+# concept such as TCP vs UDP. Those dimensions are reported as not applicable, not scored (D35).
+_NOT_APPLICABLE = {"fundamentals": frozenset({"ownership", "impact"})}
+
+
+def applies(dimension: str, topic_kind: str) -> bool:
+    return dimension not in _NOT_APPLICABLE.get(topic_kind, frozenset())
+
 
 class Dimension(BaseModel):
     question: str

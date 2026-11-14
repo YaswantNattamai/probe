@@ -8,6 +8,9 @@ to respect hard constraints. validate_plan() enforces them:
   - topic count and time allocations fit the session duration.
 """
 
+import random
+
+from app.engine.cs_bank import pick_topics
 from app.engine.guard import mentions_protected_attribute
 from app.engine.prompts import plan_messages
 from app.providers.base import LLMProvider
@@ -90,3 +93,39 @@ async def generate_plan(
         if plan.topics:
             return plan
     raise PlanError("could not generate a valid interview plan")
+
+
+async def build_plan(
+    llm: LLMProvider,
+    profile: CandidateProfile,
+    interview_type: str,
+    difficulty: str,
+    duration_s: int,
+    *,
+    subjects: list[str] | None = None,
+    recently_asked: set[str] | None = None,
+    rng: random.Random | None = None,
+) -> InterviewPlan:
+    """CS fundamentals come from the curated bank (no LLM call). A mixed round keeps the LLM's
+    resume-based topics and swaps its fundamentals topics for bank questions on the chosen
+    subjects, so the subject picker is always respected (D35)."""
+    subjects = subjects or []
+    recent = recently_asked or set()
+    if interview_type == "cs_fundamentals":
+        topics = pick_topics(
+            subjects, difficulty, max_topics_for(duration_s), recently_asked=recent, rng=rng
+        )
+        plan = validate_plan(InterviewPlan(topics=topics), profile, interview_type, duration_s)
+        if not plan.topics:
+            raise PlanError("question bank produced no topics")
+        return plan
+
+    plan = await generate_plan(llm, profile, interview_type, difficulty, duration_s)
+    if interview_type != "mixed":
+        return plan
+    slots = [i for i, t in enumerate(plan.topics) if t.kind == "fundamentals"]
+    bank = pick_topics(subjects, difficulty, len(slots), recently_asked=recent, rng=rng)
+    topics = list(plan.topics)
+    for i, b in zip(slots, bank, strict=False):
+        topics[i] = b.model_copy(update={"time_allocation_s": topics[i].time_allocation_s})
+    return InterviewPlan(topics=topics)

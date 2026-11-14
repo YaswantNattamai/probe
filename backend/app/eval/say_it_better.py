@@ -32,6 +32,12 @@ class AnswerForRewrite:
     question: str
     answer: str
     assessment: AnswerAssessment
+    topic_kind: str = "project"
+    probe_targets: tuple[str, ...] = ()
+
+    @property
+    def is_concept(self) -> bool:
+        return self.topic_kind == "fundamentals"
 
 
 def pick_weakest(answers: list[AnswerForRewrite], limit: int = MAX_ITEMS) -> list[AnswerForRewrite]:
@@ -51,8 +57,13 @@ def _sentence_starts(text: str) -> set[int]:
     return {0} | {m.end() for m in re.finditer(r"[.!?]\s+", text)}
 
 
-def unsupported_claims(rewrite: str, sources: list[str]) -> list[str]:
-    """Numbers and named entities in `rewrite` that appear in none of `sources`."""
+def unsupported_claims(
+    rewrite: str, sources: list[str], *, numbers_only: bool = False
+) -> list[str]:
+    """Numbers and named entities in `rewrite` that appear in none of `sources`.
+
+    numbers_only: for concept answers (fundamentals) a better answer SHOULD add correct
+    terminology the candidate didn't use, so only invented numbers are flagged (D35)."""
     text = _PLACEHOLDER_RE.sub(" ", rewrite)
     source = " ".join(sources)
     source_lower = source.lower()
@@ -61,6 +72,8 @@ def unsupported_claims(rewrite: str, sources: list[str]) -> list[str]:
     for m in _NUMBER_RE.finditer(text):
         if m.group().replace(",", "") not in source_numbers:
             flags.append(m.group())
+    if numbers_only:
+        return list(dict.fromkeys(flags))
     starts = _sentence_starts(text)
     for m in _ENTITY_RE.finditer(text):
         word = m.group().rstrip(".")
@@ -80,16 +93,18 @@ async def say_it_better(
     sources_profile = profile.model_dump_json()
     for a in pick_weakest(answers):
         missing = a.assessment.missing_probe_targets
-        sources = [a.answer, sources_profile, a.question]
+        sources = [a.answer, sources_profile, a.question, *a.probe_targets]
         flags: list[str] = []
         draft: SayItBetterDraft | None = None
         for _ in range(2):
             draft = await llm.structured(
-                say_it_better_messages(a.question, a.answer, missing, profile, flags or None),
+                say_it_better_messages(
+                    a.question, a.answer, missing, profile, flags or None, concept=a.is_concept
+                ),
                 SayItBetterDraft,
                 temperature=0.4,
             )
-            flags = unsupported_claims(draft.improved_answer, sources)
+            flags = unsupported_claims(draft.improved_answer, sources, numbers_only=a.is_concept)
             if not flags:
                 break
         assert draft is not None

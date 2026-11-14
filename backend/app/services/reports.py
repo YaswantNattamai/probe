@@ -139,7 +139,21 @@ async def _build(db: AsyncSession, report: Report) -> None:
         if t.speaker == "interviewer":
             last_question = t.text
         elif t.id in assessments:
-            rewrites.append(AnswerForRewrite(t.idx, last_question, t.text, assessments[t.id]))
+            topic = (
+                plan.topics[t.topic_index]
+                if t.topic_index is not None and t.topic_index < len(plan.topics)
+                else None
+            )
+            rewrites.append(
+                AnswerForRewrite(
+                    t.idx,
+                    last_question,
+                    t.text,
+                    assessments[t.id],
+                    topic_kind=topic.kind if topic else "project",
+                    probe_targets=tuple(topic.probe_targets) if topic else (),
+                )
+            )
 
     llm = get_llm()
     rubric = load_rubric()

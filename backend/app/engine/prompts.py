@@ -205,7 +205,10 @@ def topic_scoring_messages(
         "interview topic against a fixed rubric. Score each dimension 1-5 by choosing the anchor "
         "that best matches. Judge only the candidate's words, never the interviewer's. Spoken "
         "answers come from speech-to-text: ignore filler words and transcription noise. For "
-        "behavioural topics, judge structure as STAR. Every evidence quote MUST be an exact, "
+        "behavioural topics, judge structure as STAR. For fundamentals (concept) topics, depth "
+        "includes technical correctness, structure means definition, then how it works, then an "
+        "example or trade-off, and ownership and impact do not apply (score them 1 with no "
+        "quotes). Every evidence quote MUST be an exact, "
         "verbatim substring of the candidate's answers.\n\nRUBRIC:\n"
         + rubric_text
         + "\n\n"
@@ -221,13 +224,38 @@ def topic_scoring_messages(
 # --- 6. Report: "say it better" rewrite ---------------------------------------------------
 
 
+def _concept_rewrite_messages(
+    question: str, answer: str, missing_targets: list[str], rejected_claims: list[str] | None
+) -> list[Message]:
+    """Fundamentals: a model answer may add correct concepts, but no personal claims."""
+    system = (
+        "You are an interview coach for computer science fundamentals. Rewrite the candidate's "
+        "spoken answer into a correct, stronger one they could say out loud in about 45-60 "
+        "seconds: a one-line definition, then how it works, then an example or trade-off. Keep "
+        "what they got right and fix anything wrong. Cover the missing concepts. Do not invent "
+        "personal experience, projects or numbers about the candidate. Plain spoken sentences, "
+        "no lists or markdown. " + DATA_RULES
+    )
+    params: dict[str, Any] = {"question": question, "missing_concepts": missing_targets}
+    if rejected_claims:
+        params["previous_attempt_invented"] = rejected_claims
+        params["fix"] = "Remove these numbers."
+    user = "Rewrite the answer.\n\n" + task_input(params) + "\n\n"
+    user += untrusted("original_answer", answer)
+    return [Message("system", system), Message("user", user)]
+
+
 def say_it_better_messages(
     question: str,
     answer: str,
     missing_targets: list[str],
     profile: CandidateProfile,
     rejected_claims: list[str] | None = None,
+    *,
+    concept: bool = False,
 ) -> list[Message]:
+    if concept:
+        return _concept_rewrite_messages(question, answer, missing_targets, rejected_claims)
     system = (
         "You are an interview coach. Rewrite the candidate's spoken answer into a stronger one "
         "they could say out loud in about 45-75 seconds: problem, then approach and their own "

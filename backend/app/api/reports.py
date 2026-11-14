@@ -16,8 +16,10 @@ from app.eval.delivery import DeliveryMetrics
 from app.eval.rubric import DIMENSIONS
 from app.metrics import FEEDBACK
 from app.models import AuditLog, InterviewSession, Report, Turn, TurnAssessment, User
+from app.providers.registry import get_llm
 from app.redis_client import redis
 from app.schemas.report import ReportOut, ReportScores, SayItBetterItem
+from app.services.practice import PracticeOut, list_attempts, practise
 from app.services.reports import request_report
 from app.services.storage import get_storage
 
@@ -93,6 +95,28 @@ async def rate_report(report_id: uuid.UUID, body: RatingIn, user: CurrentUser, d
     await db.commit()
     FEEDBACK.labels(str(body.useful).lower()).inc()
     return _out(r)
+
+
+class PracticeIn(BaseModel):
+    turn_idx: int = Field(ge=0)
+    answer: str = Field(min_length=1, max_length=4000)
+
+
+@router.post("/reports/{report_id}/practice", status_code=201)
+async def practise_answer(
+    report_id: uuid.UUID, body: PracticeIn, user: CurrentUser, db: DB
+) -> PracticeOut:
+    """Re-answer one question from the interview; assessed the same way as the original."""
+    r = await _owned_report(db, report_id, user.id)
+    if not body.answer.strip():
+        raise AppError(422, "empty_answer", "Write or say an answer first")
+    return await practise(db, get_llm(), r, body.turn_idx, body.answer.strip())
+
+
+@router.get("/reports/{report_id}/practice")
+async def practice_history(report_id: uuid.UUID, user: CurrentUser, db: DB) -> list[PracticeOut]:
+    r = await _owned_report(db, report_id, user.id)
+    return await list_attempts(db, r)
 
 
 class ShareOut(BaseModel):
