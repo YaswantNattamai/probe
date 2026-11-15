@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
-import { INTERVIEW_TYPES, type Page, type SessionOut } from '../lib/types'
+import { INTERVIEW_TYPES, SUBJECTS, type Page, type SessionOut } from '../lib/types'
 import { Button, Card, ErrorText } from '../ui'
 
 const STATUS_LABEL: Record<string, string> = {
@@ -60,6 +60,7 @@ export default function Interviews() {
               <div className="font-medium">{INTERVIEW_TYPES[s.interview_type]}</div>
               <div className="text-slate-500 dark:text-slate-400">
                 {new Date(s.created_at).toLocaleString()} · {s.duration_s / 60} min · {s.difficulty} · {s.persona}
+                {s.subjects && s.subjects.length > 0 && ` · ${s.subjects.map((k) => SUBJECTS[k] ?? k).join(', ')}`}
               </div>
             </div>
             <div className="flex items-center gap-3">

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
-import { INTERVIEW_TYPES, type SessionDetail } from '../lib/types'
+import { INTERVIEW_TYPES, SUBJECTS, type SessionDetail } from '../lib/types'
 import { Button, Card, ErrorText, Field } from '../ui'
 
 const select = 'w-full bg-white dark:bg-slate-950 rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm'
@@ -14,7 +14,13 @@ export default function NewInterview() {
     persona: 'friendly',
     duration_minutes: 15,
   })
+  const [subjects, setSubjects] = useState<string[]>(Object.keys(SUBJECTS))
   const [voice, setVoice] = useState(true)
+  const asksFundamentals = form.interview_type === 'cs_fundamentals' || form.interview_type === 'mixed'
+
+  function toggleSubject(key: string) {
+    setSubjects((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]))
+  }
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -22,7 +28,8 @@ export default function NewInterview() {
     setBusy(true)
     setError(null)
     try {
-      const s = await api<SessionDetail>('POST', '/sessions', form)
+      const body = asksFundamentals ? { ...form, subjects } : form
+      const s = await api<SessionDetail>('POST', '/sessions', body)
       navigate(`/interviews/${s.id}${voice ? '?mode=voice' : ''}`)
     } catch (e) {
       setError((e as Error).message)
@@ -39,6 +46,27 @@ export default function NewInterview() {
           {Object.entries(INTERVIEW_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
       </Field>
+      {asksFundamentals && (
+        <fieldset>
+          <legend className="mb-1 text-sm font-medium">CS subjects to ask about</legend>
+          <div className="flex flex-wrap gap-2">
+            {Object.entries(SUBJECTS).map(([k, label]) => {
+              const on = subjects.includes(k)
+              return (
+                <button key={k} type="button" aria-pressed={on} onClick={() => toggleSubject(k)}
+                  className={`rounded-full border px-3 py-1 text-sm ${on
+                    ? 'border-indigo-600 bg-indigo-50 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200'
+                    : 'border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-400'}`}>
+                  {on ? '✓ ' : ''}{label}
+                </button>
+              )
+            })}
+          </div>
+          {subjects.length === 0 && (
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">None selected: questions will cover all subjects.</p>
+          )}
+        </fieldset>
+      )}
       <div className="grid grid-cols-2 gap-4">
         <Field label="Difficulty">
           <select className={select} value={form.difficulty}
@@ -74,7 +102,9 @@ export default function NewInterview() {
       </Field>
       <ErrorText error={error} />
       <Button onClick={start} disabled={busy} className="w-full">
-        {busy ? 'Preparing questions from your resume…' : 'Start interview'}
+        {busy
+          ? form.interview_type === 'cs_fundamentals' ? 'Preparing questions…' : 'Preparing questions from your resume…'
+          : 'Start interview'}
       </Button>
     </Card>
   )

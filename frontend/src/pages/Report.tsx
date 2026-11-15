@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../lib/api'
-import { DIMENSIONS, type Dimension, type ReportOut } from '../lib/types'
+import { DIMENSIONS, type Dimension, type PracticeOut, type ReportOut } from '../lib/types'
 import { Button, Card, ErrorText } from '../ui'
+import { PracticeBox } from './Practice'
 
 const LABEL: Record<Dimension, string> = {
   clarity: 'Clarity', depth: 'Depth', ownership: 'Ownership', impact: 'Impact', structure: 'Structure',
@@ -46,10 +47,17 @@ function WithPlaceholders({ text }: { text: string }) {
   )
 }
 
-export function ReportView({ report }: { report: ReportOut }) {
+interface PracticeProps {
+  history: PracticeOut[]
+  onAttempt: (a: PracticeOut) => void
+}
+
+export function ReportView({ report, practice }: { report: ReportOut; practice?: PracticeProps }) {
   const s = report.scores
   const m = report.metrics
   if (!s || !m) return null
+  // A dimension that applies to none of the topics (e.g. impact in a CS fundamentals round) is hidden.
+  const shown = DIMENSIONS.filter((d) => s.topics.some((t) => t.scores[d]?.applicable !== false))
   return (
     <div className="space-y-6">
       <Card className="space-y-3">
@@ -59,7 +67,7 @@ export function ReportView({ report }: { report: ReportOut }) {
             {s.overall_score ?? '–'}<span className="text-base text-slate-500 dark:text-slate-400"> / 5</span>
           </span>
         </div>
-        {DIMENSIONS.map((d) => <ScoreBar key={d} label={LABEL[d]} value={s.overall[d]} />)}
+        {shown.map((d) => <ScoreBar key={d} label={LABEL[d]} value={s.overall[d]} />)}
       </Card>
 
       <Card>
@@ -87,6 +95,7 @@ export function ReportView({ report }: { report: ReportOut }) {
           <h2 className="font-semibold">{t.title}</h2>
           {DIMENSIONS.map((d) => {
             const sc = t.scores[d]
+            if (sc.applicable === false) return null
             return (
               <div key={d} className="space-y-1">
                 <ScoreBar label={LABEL[d]} value={sc.score} />
@@ -107,8 +116,9 @@ export function ReportView({ report }: { report: ReportOut }) {
           <div>
             <h2 className="font-semibold">Say it better</h2>
             <p className="text-sm text-slate-600 dark:text-slate-400">
-              Rewrites of your weakest answers using only what you said and what's on your profile.
-              Fill in the <mark className="rounded bg-amber-100 dark:bg-amber-900 px-1">highlighted</mark> parts with your real numbers.
+              Stronger versions of your weakest answers. Answers about your work use only what you said
+              and what's on your profile: fill in the <mark className="rounded bg-amber-100 dark:bg-amber-900 px-1">highlighted</mark> parts
+              with your real numbers. Then practise: answer again and see what improved.
             </p>
           </div>
           {report.say_it_better.map((item) => (
@@ -125,6 +135,14 @@ export function ReportView({ report }: { report: ReportOut }) {
                   No rewrite shown: the draft included details you never mentioned, so it was withheld.
                 </p>
               )}
+              {practice && (
+                <PracticeBox
+                  reportId={report.id}
+                  turnIdx={item.turn_idx}
+                  history={practice.history.filter((a) => a.turn_idx === item.turn_idx)}
+                  onAttempt={practice.onAttempt}
+                />
+              )}
             </div>
           ))}
         </Card>
@@ -138,21 +156,32 @@ export default function Report() {
   const [report, setReport] = useState<ReportOut | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [shareUrl, setShareUrl] = useState<string | null>(null)
+  const [practice, setPractice] = useState<PracticeOut[]>([])
+  const [reloadKey, setReloadKey] = useState(0) // bumped after "Try again" to restart polling
 
   useEffect(() => {
     let timer: number | undefined
+    let cancelled = false
     const load = async () => {
       try {
         const r = await api<ReportOut>('GET', `/sessions/${id}/report`)
+        if (cancelled) return
         setReport(r)
         if (r.status === 'pending' || r.status === 'processing') timer = window.setTimeout(load, 2000)
+        if (r.status === 'done') {
+          const attempts = await api<PracticeOut[]>('GET', `/reports/${r.id}/practice`)
+          if (!cancelled) setPractice(attempts)
+        }
       } catch (e) {
-        setError((e as Error).message)
+        if (!cancelled) setError((e as Error).message)
       }
     }
     load()
-    return () => window.clearTimeout(timer)
-  }, [id])
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [id, reloadKey])
 
   async function toggleShare() {
     if (!report) return
@@ -169,8 +198,12 @@ export default function Report() {
 
   async function retry() {
     if (!report) return
-    setReport(await api<ReportOut>('POST', `/reports/${report.id}/retry`))
-    window.setTimeout(() => location.reload(), 1500)
+    try {
+      setReport(await api<ReportOut>('POST', `/reports/${report.id}/retry`))
+      setReloadKey((k) => k + 1)
+    } catch (e) {
+      setError((e as Error).message)
+    }
   }
 
   if (error) return <ErrorText error={error} />
@@ -196,7 +229,10 @@ export default function Report() {
           </Button>
         </div>
       </div>
-      <ReportView report={report} />
+      <ReportView
+        report={report}
+        practice={{ history: practice, onAttempt: (a) => setPractice((prev) => [...prev, a]) }}
+      />
       <RateFeedback report={report} onRated={setReport} />
     </div>
   )

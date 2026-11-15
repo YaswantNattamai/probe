@@ -63,6 +63,7 @@ export interface SessionOut {
   created_at: string
   started_at: string | null
   ended_at: string | null
+  subjects?: string[]
   report_id?: string | null
   report_status?: 'pending' | 'processing' | 'done' | 'failed' | null
 }
@@ -93,6 +94,7 @@ export interface ScoredDimension {
   score: number | null
   evidence: string[]
   justification: string
+  applicable?: boolean // false: doesn't apply to this kind of topic (e.g. impact for a concept question)
 }
 
 export interface TopicReport {
@@ -162,4 +164,32 @@ export interface HistoryOut {
   }[]
   weakest: { dimension: Dimension; average: number; advice: string } | null
   most_missed_target: string | null
+}
+
+export const SUBJECTS: Record<string, string> = {
+  dbms: 'DBMS',
+  os: 'Operating systems',
+  networks: 'Computer networks',
+  dsa: 'Data structures & algorithms',
+  oop: 'Object-oriented programming',
+}
+
+export interface PracticeAssessment {
+  classification: string
+  covered: string[]
+  missing: string[]
+  evidence: string[]
+}
+
+export interface PracticeOut {
+  id: string
+  turn_idx: number
+  answer: string
+  created_at: string
+  before: PracticeAssessment
+  after: PracticeAssessment
+  newly_covered: string[]
+  still_missing: string[]
+  verdict: 'better' | 'same' | 'worse'
+  feedback: string
 }
