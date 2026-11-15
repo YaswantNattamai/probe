@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import { DIMENSIONS, INTERVIEW_TYPES, type Dimension, type HistoryOut } from '../lib/types'
-import { Card, ErrorText } from '../ui'
+import { IconChart, IconMessage, IconTarget } from '../icons'
+import { Alert, Button, Card, EmptyState, PageHeader, SectionTitle, Skeleton, StatCard, useTitle } from '../ui'
 
 type Series = 'overall' | Dimension
 const SERIES_LABEL: Record<Series, string> = {
@@ -61,6 +62,7 @@ function TrendChart({ points, name }: { points: Point[]; name: string }) {
 }
 
 export default function History() {
+  useTitle('Progress')
   const [data, setData] = useState<HistoryOut | null>(null)
   const [series, setSeries] = useState<Series>('overall')
   const [error, setError] = useState<string | null>(null)
@@ -69,72 +71,99 @@ export default function History() {
     api<HistoryOut>('GET', '/history').then(setData).catch((e) => setError(e.message))
   }, [])
 
-  if (error) return <ErrorText error={error} />
-  if (!data) return null
+  const header = <PageHeader title="Progress" description="How your scores change across interviews." />
+  if (error) return <>{header}<Alert tone="error">{error}</Alert></>
+  if (!data) return <>{header}<Card className="space-y-4"><Skeleton className="h-5 w-48" /><Skeleton className="h-48 w-full" /></Card></>
   if (data.points.length === 0)
-    return <Card>No finished interviews yet. <Link className="text-indigo-700 dark:text-indigo-300" to="/interviews/new">Start one</Link>.</Card>
+    return (
+      <>
+        {header}
+        <EmptyState icon={<IconChart />} title="No scores yet"
+          action={<Link to="/interviews/new"><Button>Start an interview</Button></Link>}>
+          Finish your first interview and your scores will start building a trend here.
+        </EmptyState>
+      </>
+    )
 
   const points: Point[] = data.points.map((p, i) => ({
     date: p.date,
     label: `#${i + 1}`,
     value: series === 'overall' ? p.overall_score : p.overall[series],
   }))
+  const scores = data.points.map((p) => p.overall_score).filter((v): v is number => v !== null)
+  const first = scores[0], last = scores[scores.length - 1]
+  const change = scores.length > 1 ? last - first : null
 
   return (
-    <div className="space-y-6">
-      {data.weakest && (
-        <Card className="border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950">
-          <div className="text-xs font-medium uppercase tracking-wide text-amber-800 dark:text-amber-300">Your most common weakness</div>
-          <p className="mt-1 font-medium">{SERIES_LABEL[data.weakest.dimension]} (avg {data.weakest.average} / 5)</p>
-          <p className="text-sm text-slate-700 dark:text-slate-300">{data.weakest.advice}</p>
-          {data.most_missed_target && (
-            <p className="mt-2 text-sm text-slate-700 dark:text-slate-300">
-              The point interviewers most often had to ask about: <span className="font-medium">{data.most_missed_target}</span>.
-            </p>
-          )}
+    <>
+      {header}
+      <div className="space-y-6">
+        <div className="grid gap-4 sm:grid-cols-3">
+          <StatCard label="Interviews" value={data.points.length} icon={<IconMessage size={16} />} />
+          <StatCard label="Latest overall" value={last !== undefined ? last.toFixed(1) : '–'} hint="out of 5" icon={<IconChart size={16} />} />
+          <StatCard label="Change since first" value={change === null ? '–' : `${change > 0 ? '+' : ''}${change.toFixed(1)}`}
+            hint={change === null ? 'after two interviews' : change > 0 ? 'improving' : change < 0 ? 'below your first' : 'steady'} icon={<IconTarget size={16} />} />
+        </div>
+
+        {data.weakest && (
+          <Card className="border-amber-200 bg-amber-50/60 dark:border-amber-900/60 dark:bg-amber-950/30">
+            <p className="text-xs font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-300">Focus area</p>
+            <p className="mt-2 text-lg font-semibold">{SERIES_LABEL[data.weakest.dimension]} <span className="text-sm font-normal text-slate-500 dark:text-slate-400">· average {data.weakest.average} / 5</span></p>
+            <p className="mt-1 text-sm text-slate-700 dark:text-slate-300">{data.weakest.advice}</p>
+            {data.most_missed_target && (
+              <p className="mt-3 text-sm text-slate-700 dark:text-slate-300">
+                The point interviewers most often had to ask you about: <span className="font-medium">{data.most_missed_target}</span>.
+              </p>
+            )}
+          </Card>
+        )}
+
+        <Card>
+          <SectionTitle title={`${SERIES_LABEL[series]} score per interview`} description="Hover a point for details." />
+          <div className="mb-4 flex flex-wrap gap-2" role="radiogroup" aria-label="Score to show">
+            {(['overall', ...DIMENSIONS] as Series[]).map((s) => (
+              <button key={s} role="radio" aria-checked={series === s} onClick={() => setSeries(s)}
+                className={`rounded-full px-3 py-1 text-sm font-medium ring-1 ring-inset transition ${series === s
+                  ? 'bg-indigo-600 text-white ring-indigo-600' : 'text-slate-700 ring-slate-300 hover:bg-slate-50 dark:text-slate-300 dark:ring-slate-700 dark:hover:bg-slate-800'}`}>
+                {SERIES_LABEL[s]}
+              </button>
+            ))}
+          </div>
+          <TrendChart points={points} name={SERIES_LABEL[series]} />
         </Card>
-      )}
 
-      <Card className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {(['overall', ...DIMENSIONS] as Series[]).map((s) => (
-            <button key={s} onClick={() => setSeries(s)}
-              className={`rounded-full border px-3 py-1 text-sm ${series === s
-                ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300'}`}>
-              {SERIES_LABEL[s]}
-            </button>
-          ))}
-        </div>
-        <h2 className="font-semibold">{SERIES_LABEL[series]} score per interview</h2>
-        <TrendChart points={points} name={SERIES_LABEL[series]} />
-      </Card>
-
-      <Card>
-        <h2 className="mb-3 font-semibold">All interviews</h2>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="text-left text-slate-500 dark:text-slate-400">
-              <tr>
-                <th className="py-2 pr-4">#</th><th className="pr-4">Date</th><th>Type</th>
-                {DIMENSIONS.map((d) => <th key={d} className="text-right">{SERIES_LABEL[d]}</th>)}
-                <th className="text-right">Overall</th><th />
-              </tr>
-            </thead>
-            <tbody className="tabular-nums">
-              {data.points.map((p, i) => (
-                <tr key={p.report_id} className="border-t border-slate-100 dark:border-slate-800">
-                  <td className="py-2 pr-4">{i + 1}</td>
-                  <td className="pr-4">{new Date(p.date).toLocaleDateString()}</td>
-                  <td>{INTERVIEW_TYPES[p.interview_type]}</td>
-                  {DIMENSIONS.map((d) => <td key={d} className="text-right">{p.overall[d] ?? '–'}</td>)}
-                  <td className="text-right font-medium">{p.overall_score ?? '–'}</td>
-                  <td className="text-right"><Link className="text-indigo-700 dark:text-indigo-300" to={`/interviews/${p.session_id}/report`}>Report</Link></td>
+        <Card className="p-0">
+          <div className="p-6 pb-2"><SectionTitle title="All interviews" /></div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="border-y border-slate-100 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400">
+                <tr>
+                  <th className="px-6 py-3 font-medium">#</th><th className="pr-4 font-medium">Date</th><th className="font-medium">Type</th>
+                  {DIMENSIONS.map((d) => <th key={d} className="px-2 text-right font-medium">{SERIES_LABEL[d]}</th>)}
+                  <th className="px-2 text-right font-medium">Overall</th><th className="px-6" />
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Card>
-    </div>
+              </thead>
+              <tbody className="divide-y divide-slate-100 tabular-nums dark:divide-slate-800">
+                {[...data.points].reverse().map((p) => {
+                  const n = data.points.indexOf(p) + 1
+                  return (
+                    <tr key={p.report_id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                      <td className="px-6 py-3 text-slate-500 dark:text-slate-400">{n}</td>
+                      <td className="pr-4">{new Date(p.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</td>
+                      <td className="whitespace-nowrap">{INTERVIEW_TYPES[p.interview_type]}</td>
+                      {DIMENSIONS.map((d) => <td key={d} className="px-2 text-right text-slate-600 dark:text-slate-400">{p.overall[d] ?? '–'}</td>)}
+                      <td className="px-2 text-right font-semibold">{p.overall_score ?? '–'}</td>
+                      <td className="px-6 text-right">
+                        <Link className="font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-400" to={`/interviews/${p.session_id}/report`}>View</Link>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      </div>
+    </>
   )
 }

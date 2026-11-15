@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { IconRefresh } from '../icons'
 import { api } from '../lib/api'
 import type { PracticeOut } from '../lib/types'
 import { Button, ErrorText, TextArea } from '../ui'
@@ -31,7 +32,7 @@ function Chip({ text, tone }: { text: string; tone: 'new' | 'kept' | 'missing' }
 function Result({ attempt }: { attempt: PracticeOut }) {
   const kept = attempt.after.covered.filter((t) => !attempt.newly_covered.includes(t))
   return (
-    <div className="space-y-2 rounded-lg border border-slate-200 p-3 dark:border-slate-800">
+    <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
       <div className="flex flex-wrap items-center gap-2">
         <span className={`rounded px-2 py-0.5 text-xs font-medium ${VERDICT_STYLE[attempt.verdict]}`}>
           {VERDICT_LABEL[attempt.verdict]}
@@ -87,7 +88,7 @@ export function PracticeBox({
 
   if (!open && !latest) {
     return (
-      <Button variant="secondary" onClick={() => setOpen(true)}>Practise this answer</Button>
+      <Button variant="secondary" onClick={() => setOpen(true)}><IconRefresh size={16} />Practise this answer</Button>
     )
   }
   return (

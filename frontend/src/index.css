@@ -3,6 +3,11 @@
 /* Dark mode is class-based (html.dark) so the user can override the OS setting. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme {
+  /* System UI fonts: no web-font download, crisp on every OS. */
+  --font-sans: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+}
+
 /* Colours used outside Tailwind classes (SVG charts). Dark steps are chosen for the dark
    surface, not inverted: the series blue is lighter so it keeps contrast on near-black. */
 :root {
@@ -11,6 +16,7 @@
   --chart-axis: #52514e;
   --chart-crosshair: #c3c2b7;
   --chart-marker-ring: #ffffff;
+  --chart-track: #e2e8f0;
   color-scheme: light;
 }
 html.dark {
@@ -19,9 +25,53 @@ html.dark {
   --chart-axis: #a8a79f;
   --chart-crosshair: #5f5e58;
   --chart-marker-ring: #0f172a;
+  --chart-track: #1e293b;
   color-scheme: dark; /* native form controls, scrollbars and date pickers follow */
 }
 
 body {
-  @apply bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
+  @apply bg-slate-50 font-sans text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
+  font-feature-settings: "cv11", "ss01";
+}
+
+::selection {
+  @apply bg-indigo-200 text-indigo-950 dark:bg-indigo-800 dark:text-white;
+}
+
+/* Toast entrance */
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.toast-in { animation: toast-in 180ms ease-out; }
+
+/* "Interviewer is thinking" dots */
+@keyframes dot-bounce {
+  0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+  40% { transform: translateY(-4px); opacity: 1; }
+}
+.typing-dot { animation: dot-bounce 1.2s infinite ease-in-out; }
+.typing-dot:nth-child(2) { animation-delay: 0.15s; }
+.typing-dot:nth-child(3) { animation-delay: 0.3s; }
+
+/* "Interviewer is speaking" equaliser bars */
+@keyframes eq {
+  0%, 100% { transform: scaleY(0.3); }
+  50% { transform: scaleY(1); }
+}
+.eq-bar { transform-origin: bottom; animation: eq 0.9s infinite ease-in-out; }
+.eq-bar:nth-child(2) { animation-delay: 0.2s; }
+.eq-bar:nth-child(3) { animation-delay: 0.4s; }
+.eq-bar:nth-child(4) { animation-delay: 0.1s; }
+
+/* Listening pulse around the microphone button */
+@keyframes mic-pulse {
+  0% { box-shadow: 0 0 0 0 rgb(239 68 68 / 0.45); }
+  70% { box-shadow: 0 0 0 14px rgb(239 68 68 / 0); }
+  100% { box-shadow: 0 0 0 0 rgb(239 68 68 / 0); }
+}
+.mic-live { animation: mic-pulse 1.6s infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-in, .typing-dot, .eq-bar, .mic-live, .animate-spin, .animate-pulse { animation: none !important; }
 }

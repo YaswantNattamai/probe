@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react'
+import { IconMonitor, IconMoon, IconSun } from '../icons'
+import { IconButton, Segmented } from '../ui'
+import { useCallback, useEffect, useState } from 'react'
 
 // Light / Dark / System. "System" follows the OS setting live. The choice is remembered in
 // localStorage (a per-browser convenience; failures are ignored, e.g. in private windows).
@@ -6,6 +8,7 @@ import { useEffect, useState } from 'react'
 
 export type ThemeMode = 'light' | 'dark' | 'system'
 const KEY = 'probe-theme'
+const SYNC_EVENT = 'probe-theme-change'
 const media = () => window.matchMedia('(prefers-color-scheme: dark)')
 
 function readMode(): ThemeMode {
@@ -40,25 +43,49 @@ export function useTheme(): [ThemeMode, (m: ThemeMode) => void] {
     return () => mq.removeEventListener('change', onChange)
   }, [mode])
 
-  return [mode, setMode]
+  // Several controls can be on screen at once (header + settings): keep them in sync.
+  useEffect(() => {
+    const onSync = (e: Event) => setMode((e as CustomEvent<ThemeMode>).detail)
+    window.addEventListener(SYNC_EVENT, onSync)
+    return () => window.removeEventListener(SYNC_EVENT, onSync)
+  }, [])
+  const update = useCallback((m: ThemeMode) => {
+    window.dispatchEvent(new CustomEvent(SYNC_EVENT, { detail: m }))
+  }, [])
+
+  return [mode, update]
 }
 
 const NEXT: Record<ThemeMode, ThemeMode> = { system: 'light', light: 'dark', dark: 'system' }
 const LABEL: Record<ThemeMode, string> = { system: 'System', light: 'Light', dark: 'Dark' }
-const ICON: Record<ThemeMode, string> = { system: '◐', light: '☀', dark: '☾' }
+const ICON = { system: IconMonitor, light: IconSun, dark: IconMoon }
 
+/** Compact header control: cycles System -> Light -> Dark. */
 export function ThemeToggle() {
   const [mode, setMode] = useTheme()
+  const Icon = ICON[mode]
   return (
-    <button
-      type="button"
+    <IconButton
       onClick={() => setMode(NEXT[mode])}
-      title={`Theme: ${LABEL[mode]} (click to change)`}
-      aria-label={`Theme: ${LABEL[mode]}. Click to switch to ${LABEL[NEXT[mode]]}.`}
-      className="flex items-center gap-1.5 rounded-lg border border-slate-300 px-2.5 py-1 text-sm text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+      label={`Theme: ${LABEL[mode]}. Click to switch to ${LABEL[NEXT[mode]]}.`}
     >
-      <span aria-hidden="true">{ICON[mode]}</span>
-      {LABEL[mode]}
-    </button>
+      <Icon />
+    </IconButton>
+  )
+}
+
+/** Full selector for the settings page. */
+export function ThemeSelect() {
+  const [mode, setMode] = useTheme()
+  return (
+    <Segmented
+      label="Theme"
+      value={mode}
+      onChange={setMode}
+      options={(['system', 'light', 'dark'] as ThemeMode[]).map((m) => {
+        const Icon = ICON[m]
+        return { value: m, label: <><Icon size={16} />{LABEL[m]}</> }
+      })}
+    />
   )
 }

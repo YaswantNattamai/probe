@@ -19,7 +19,11 @@ async function raw(method: string, path: string, body?: unknown): Promise<Respon
     init.headers = { 'Content-Type': 'application/json' }
     init.body = JSON.stringify(body)
   }
-  return fetch(`/api${path}`, init)
+  try {
+    return await fetch(`/api${path}`, init)
+  } catch {
+    throw new ApiError(0, 'network', "Can't reach Probe right now. Check your connection and try again.")
+  }
 }
 
 export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -32,7 +36,10 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
     const err = data?.error ?? {}
-    throw new ApiError(res.status, err.code ?? 'error', err.message ?? res.statusText)
+    const fallback = res.status >= 500
+      ? 'Something went wrong on our side. Please try again in a moment.'
+      : res.statusText || 'Request failed'
+    throw new ApiError(res.status, err.code ?? 'error', err.message ?? fallback)
   }
   return data as T
 }
