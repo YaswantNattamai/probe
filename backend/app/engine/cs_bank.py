@@ -94,17 +94,7 @@ def pick_topics(
         for s in chosen:
             if queues[s] and len(picked) < count:
                 picked.append(queues[s].pop(0))
-    return [
-        PlanTopic(
-            title=t.title,
-            kind="fundamentals",
-            resume_ref="",
-            opening_question=t.question,
-            probe_targets=list(t.targets),
-            time_allocation_s=DEFAULT_TOPIC_S,
-        )
-        for t in picked
-    ]
+    return [_to_plan_topic(t) for t in picked]
 
 
 # Acronyms and hyphenated technical terms (TCP, SYN-ACK, B-tree, 3NF) that speech recognition
@@ -123,3 +113,32 @@ def concept_terms(plan: InterviewPlan) -> list[str]:
         for text in (t.opening_question, *t.probe_targets):
             terms += _TECH_TOKEN.findall(text)
     return list(dict.fromkeys(terms))
+
+
+def _to_plan_topic(t: BankTopic) -> PlanTopic:
+    return PlanTopic(
+        title=t.title,
+        kind="fundamentals",
+        resume_ref="",
+        opening_question=t.question,
+        probe_targets=list(t.targets),
+        time_allocation_s=DEFAULT_TOPIC_S,
+    )
+
+
+def topics_by_title(titles: list[str]) -> list[PlanTopic]:
+    """Bank topics the candidate picked, in the order given. Raises KeyError for unknown titles."""
+    index = {t.title: t for s in load_bank().subjects.values() for t in s.topics}
+    return [_to_plan_topic(index[title]) for title in dict.fromkeys(titles)]
+
+
+def catalogue() -> list[dict[str, object]]:
+    """Every subject with its topic titles and levels, for the topic picker."""
+    return [
+        {
+            "key": key,
+            "label": s.label,
+            "topics": [{"title": t.title, "level": t.level} for t in s.topics],
+        }
+        for key, s in load_bank().subjects.items()
+    ]

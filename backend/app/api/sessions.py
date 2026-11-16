@@ -3,16 +3,17 @@
 import logging
 import uuid
 from datetime import datetime
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import func, select
 
 from app.config import get_settings
 from app.deps import DB, CurrentUser
-from app.engine.cs_bank import Subject
+from app.engine.cs_bank import Subject, catalogue, topics_by_title
 from app.engine.interview import InterviewState, save_state
-from app.engine.plan import PlanError, build_plan
+from app.engine.plan import CustomTopicError, PlanError, build_plan, custom_topics, max_topics_for
 from app.errors import AppError, not_found
 from app.models import InterviewPlanRow, InterviewSession, Report, Turn
 from app.providers.base import ProviderError, track_usage
@@ -33,6 +34,16 @@ router = APIRouter(prefix="/sessions", tags=["sessions"])
 log = logging.getLogger(__name__)
 
 
+CustomTopic = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=80)]
+
+
+def fundamentals_capacity(interview_type: str, duration_s: int) -> int:
+    """How many fundamentals topics fit: all slots in a CS round; a mixed round keeps one
+    project and one behavioural topic."""
+    slots = max_topics_for(duration_s)
+    return slots if interview_type == "cs_fundamentals" else max(1, slots - 2)
+
+
 class SessionCreate(BaseModel):
     interview_type: InterviewType
     difficulty: Difficulty = "medium"
@@ -40,6 +51,10 @@ class SessionCreate(BaseModel):
     duration_minutes: int = Field(default=15, ge=5, le=45)
     # CS fundamentals / mixed only: which subjects to ask about. Empty = all of them.
     subjects: list[Subject] = Field(default_factory=list, max_length=5)
+    # Exact bank topics to ask about (titles from GET /sessions/cs-topics), and topics the
+    # candidate typed. Either replaces random selection from the subjects (D38).
+    topics: list[str] = Field(default_factory=list, max_length=12)
+    custom_topics: list[CustomTopic] = Field(default_factory=list, max_length=5)
 
 
 class SessionOut(BaseModel):
@@ -130,6 +145,19 @@ async def _recently_asked_titles(db: DB, user_id: uuid.UUID) -> set[str]:
     return {t.get("title", "") for p in plans for t in p.get("topics", [])}
 
 
+@router.get("/cs-topics")
+async def cs_topics(_: CurrentUser) -> dict[str, Any]:
+    """The question bank's subjects and topics (for the topic picker), and how many topics fit
+    each duration."""
+    return {
+        "subjects": catalogue(),
+        "capacity": {
+            str(m): {t: fundamentals_capacity(t, m * 60) for t in ("cs_fundamentals", "mixed")}
+            for m in (5, 10, 15, 20, 30, 45)
+        },
+    }
+
+
 @router.post("", status_code=201)
 async def create_session(body: SessionCreate, user: CurrentUser, db: DB) -> SessionDetail:
     s = get_settings()
@@ -148,6 +176,21 @@ async def create_session(body: SessionCreate, user: CurrentUser, db: DB) -> Sess
     asks_fundamentals = body.interview_type in ("cs_fundamentals", "mixed")
     subjects: list[str] = list(dict.fromkeys(body.subjects)) if asks_fundamentals else []
     recently_asked = await _recently_asked_titles(db, user.id) if asks_fundamentals else set()
+    chosen = list(dict.fromkeys(body.topics)) if asks_fundamentals else []
+    typed = list(dict.fromkeys(body.custom_topics)) if asks_fundamentals else []
+    try:
+        picked = topics_by_title(chosen)
+    except KeyError as exc:
+        raise AppError(422, "unknown_topic", f"Unknown topic: {exc.args[0]}") from exc
+    capacity = fundamentals_capacity(body.interview_type, duration_s)
+    if len(picked) + len(typed) > capacity:
+        raise AppError(
+            422,
+            "too_many_topics",
+            f"A {body.duration_minutes}-minute interview fits at most {capacity} "
+            f"{'topic' if capacity == 1 else 'topics'}. Remove some or choose a longer duration.",
+            {"capacity": capacity},
+        )
     await reserve_minutes(user.id, body.duration_minutes)
     session = InterviewSession(
         user_id=user.id,
@@ -164,6 +207,7 @@ async def create_session(body: SessionCreate, user: CurrentUser, db: DB) -> Sess
 
     try:
         with track_usage() as usage:
+            selected = picked + await custom_topics(get_llm(), typed, body.difficulty)
             plan = await build_plan(
                 get_llm(),
                 profile,
@@ -172,7 +216,19 @@ async def create_session(body: SessionCreate, user: CurrentUser, db: DB) -> Sess
                 duration_s,
                 subjects=subjects,
                 recently_asked=recently_asked,
+                selected=selected,
             )
+    except CustomTopicError as exc:
+        session.status, session.error = "failed", "Custom topic rejected"
+        await db.commit()
+        await refund_minutes(user.id, body.duration_minutes)
+        raise AppError(
+            422,
+            "topic_not_supported",
+            f"“{exc.topic}” doesn't look like a computer science topic we can ask about. "
+            "Try naming a concept or technology, e.g. “Java collections” or “REST APIs”.",
+            {"topic": exc.topic},
+        ) from exc
     except (PlanError, ProviderError) as exc:
         log.warning(
             "plan generation failed", extra={"session_id": str(session.id), "err": str(exc)}

@@ -5,6 +5,7 @@ import { api, ApiError } from '../lib/api'
 import { INTERVIEW_TYPES, SUBJECTS, type SessionDetail } from '../lib/types'
 import { Alert, Button, Card, PageHeader, Segmented, useTitle } from '../ui'
 import { TYPE_ICON } from './Interviews'
+import { TopicPicker, type CatalogueSubject, type TopicChoice } from './TopicPicker'
 
 const TYPE_DESC: Record<string, string> = {
   project_deep_dive: 'Deep questions about the projects and experience on your resume.',
@@ -56,7 +57,8 @@ export default function NewInterview() {
     persona: 'friendly',
     duration_minutes: 15,
   })
-  const [subjects, setSubjects] = useState<string[]>(Object.keys(SUBJECTS))
+  const [choice, setChoice] = useState<TopicChoice>({ mode: 'mix', subjects: Object.keys(SUBJECTS), topics: [], custom: [] })
+  const [catalogue, setCatalogue] = useState<{ subjects: CatalogueSubject[]; capacity: Record<string, Record<string, number>> } | null>(null)
   const [voice, setVoice] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -65,17 +67,22 @@ export default function NewInterview() {
 
   useEffect(() => {
     api('GET', '/profile').catch((e) => setNoProfile(e instanceof ApiError && e.status === 404))
+    api<typeof catalogue>('GET', '/sessions/cs-topics').then(setCatalogue).catch(() => {})
   }, [])
 
-  function toggleSubject(key: string) {
-    setSubjects((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]))
-  }
+  const capacity = catalogue?.capacity[String(form.duration_minutes)]?.[form.interview_type] ?? 6
+  const chosenCount = choice.topics.length + choice.custom.length
+  const choosing = asksFundamentals && choice.mode === 'choose'
+  const overCapacity = choosing && chosenCount > capacity
+  const nothingChosen = choosing && chosenCount === 0
 
   async function start() {
     setBusy(true)
     setError(null)
     try {
-      const body = asksFundamentals ? { ...form, subjects } : form
+      const body = !asksFundamentals ? form
+        : choice.mode === 'choose' ? { ...form, topics: choice.topics, custom_topics: choice.custom }
+        : { ...form, subjects: choice.subjects }
       const s = await api<SessionDetail>('POST', '/sessions', body)
       navigate(`/interviews/${s.id}${voice ? '?mode=voice' : ''}`)
     } catch (e) {
@@ -117,21 +124,8 @@ export default function NewInterview() {
           </Section>
 
           {asksFundamentals && (
-            <Section title="Subjects" hint="Pick the ones you want to practise. Repeat interviews get new questions.">
-              <div className="flex flex-wrap gap-2">
-                {Object.entries(SUBJECTS).map(([k, label]) => {
-                  const on = subjects.includes(k)
-                  return (
-                    <button key={k} type="button" aria-pressed={on} onClick={() => toggleSubject(k)}
-                      className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium ring-1 ring-inset transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${on
-                        ? 'bg-indigo-600 text-white ring-indigo-600 dark:bg-indigo-500 dark:ring-indigo-500'
-                        : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700'}`}>
-                      {on && <IconCheck size={14} />}{label}
-                    </button>
-                  )
-                })}
-              </div>
-              {subjects.length === 0 && <p className="text-xs text-slate-500 dark:text-slate-400">None selected: questions will cover all subjects.</p>}
+            <Section title="CS topics" hint={form.interview_type === 'mixed' ? 'Used for the fundamentals part of the round.' : undefined}>
+              <TopicPicker value={choice} onChange={(c) => { setChoice(c); setError(null) }} catalogue={catalogue?.subjects ?? null} capacity={capacity} />
             </Section>
           )}
 
@@ -187,7 +181,14 @@ export default function NewInterview() {
               <li className="flex gap-2"><IconCheck size={16} className="mt-0.5 shrink-0" />Your feedback report is ready about a minute after you finish.</li>
             </ul>
             {error && <Alert tone="error">{error}</Alert>}
-            <Button size="lg" className="w-full" onClick={start} loading={busy} disabled={noProfile}>
+            {choosing && (
+              <p className="text-sm text-slate-600 dark:text-slate-400">
+                {nothingChosen ? 'Choose at least one topic, or switch to “Mix from subjects”.'
+                  : overCapacity ? `Too many topics for ${form.duration_minutes} minutes: remove ${chosenCount - capacity} or pick a longer interview.`
+                  : `${chosenCount} ${chosenCount === 1 ? 'topic' : 'topics'}${choice.custom.length ? `, including ${choice.custom.length} of your own` : ''}.`}
+              </p>
+            )}
+            <Button size="lg" className="w-full" onClick={start} loading={busy} disabled={noProfile || nothingChosen || overCapacity}>
               {busy ? 'Preparing your interview…' : 'Start interview'}
             </Button>
           </Card>

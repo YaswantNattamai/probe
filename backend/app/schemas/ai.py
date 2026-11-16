@@ -76,6 +76,20 @@ class InterviewPlan(BaseModel):
     topics: list[PlanTopic]
 
 
+class CustomTopicDraft(BaseModel):
+    """A candidate-requested fundamentals topic turned into a question (D38)."""
+
+    in_scope: bool = Field(
+        description="True only if the text names a computer science or software engineering "
+        "concept, technology or practice that can be asked about in a technical interview"
+    )
+    title: str = Field(description="Short topic label, e.g. 'Java collections'")
+    opening_question: str = Field(description="One short spoken interview question")
+    probe_targets: list[str] = Field(
+        description="2-4 key concepts a strong answer must explain, each a short phrase"
+    )
+
+
 # --- Per-answer assessment -----------------------------------------------------------------
 
 Classification = Literal[

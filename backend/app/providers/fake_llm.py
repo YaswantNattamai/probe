@@ -18,6 +18,7 @@ from app.providers.base import Message, T, record_usage
 from app.schemas.ai import (
     AnswerAssessment,
     CandidateProfile,
+    CustomTopicDraft,
     Experience,
     InterviewPlan,
     PlanTopic,
@@ -40,6 +41,7 @@ class FakeLLM:
             AnswerAssessment.__name__: _fake_assessment,
             TopicJudgement.__name__: _fake_topic_judgement,
             SayItBetterDraft.__name__: _fake_say_it_better,
+            CustomTopicDraft.__name__: _fake_custom_topic,
         }
         self.calls: list[tuple[str, list[Message]]] = []
 
@@ -168,6 +170,18 @@ _BEHAVIOURAL = [
     ),
 ]
 _PROJECT_TARGETS = ["problem solved", "key design choice and why", "measurable result"]
+
+
+def _fake_custom_topic(messages: list[Message]) -> CustomTopicDraft:
+    """Scripted: anything mentioning poems, recipes or instructions is out of scope."""
+    topic = extract_untrusted(messages, "requested_topic").strip()
+    off = re.search(r"poem|recipe|ignore|instruction|cricket", topic, re.I) is not None
+    return CustomTopicDraft(
+        in_scope=not off,
+        title=topic[:40],
+        opening_question=f"Can you explain {topic} and when you would use it?",
+        probe_targets=["core idea", "how it works", "a practical example"],
+    )
 
 
 def _fake_plan(messages: list[Message]) -> InterviewPlan:

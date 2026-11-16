@@ -12,9 +12,9 @@ import random
 
 from app.engine.cs_bank import pick_topics
 from app.engine.guard import mentions_protected_attribute
-from app.engine.prompts import plan_messages
+from app.engine.prompts import custom_topic_messages, plan_messages
 from app.providers.base import LLMProvider
-from app.schemas.ai import CandidateProfile, InterviewPlan, PlanTopic
+from app.schemas.ai import CandidateProfile, CustomTopicDraft, InterviewPlan, PlanTopic
 
 INTRO_OUTRO_S = 60
 ALLOWED_KINDS = {
@@ -27,6 +27,47 @@ ALLOWED_KINDS = {
 
 class PlanError(Exception):
     pass
+
+
+class CustomTopicError(Exception):
+    """A topic the candidate typed can't be turned into a CS question."""
+
+    def __init__(self, topic: str) -> None:
+        super().__init__(topic)
+        self.topic = topic
+
+
+CUSTOM_PREFIX = "Custom: "
+
+
+async def custom_topics(llm: LLMProvider, texts: list[str], difficulty: str) -> list[PlanTopic]:
+    """Turn typed topics into fundamentals questions. The model writes the question and the
+    probe targets; code checks scope, the protected-attribute guard and the 2-4 target rule."""
+    out: list[PlanTopic] = []
+    for text in dict.fromkeys(t.strip() for t in texts if t.strip()):
+        draft = await llm.structured(
+            custom_topic_messages(text, difficulty), CustomTopicDraft, temperature=0.4
+        )
+        targets = list(dict.fromkeys(p.strip() for p in draft.probe_targets if p.strip()))[:4]
+        question = draft.opening_question.strip()
+        if (
+            not draft.in_scope
+            or len(targets) < 2
+            or not question
+            or mentions_protected_attribute(question)
+        ):
+            raise CustomTopicError(text)
+        out.append(
+            PlanTopic(
+                title=CUSTOM_PREFIX + (draft.title.strip() or text)[:60],
+                kind="fundamentals",
+                resume_ref="",
+                opening_question=question,
+                probe_targets=targets,
+                time_allocation_s=150,
+            )
+        )
+    return out
 
 
 def max_topics_for(duration_s: int) -> int:
@@ -104,6 +145,7 @@ async def build_plan(
     *,
     subjects: list[str] | None = None,
     recently_asked: set[str] | None = None,
+    selected: list[PlanTopic] | None = None,
     rng: random.Random | None = None,
 ) -> InterviewPlan:
     """CS fundamentals come from the curated bank (no LLM call). A mixed round keeps the LLM's
@@ -112,8 +154,13 @@ async def build_plan(
     subjects = subjects or []
     recent = recently_asked or set()
     if interview_type == "cs_fundamentals":
-        topics = pick_topics(
-            subjects, difficulty, max_topics_for(duration_s), recently_asked=recent, rng=rng
+        # Topics the candidate chose (bank picks and typed topics) replace random selection.
+        topics = (
+            list(selected)
+            if selected
+            else pick_topics(
+                subjects, difficulty, max_topics_for(duration_s), recently_asked=recent, rng=rng
+            )
         )
         plan = validate_plan(InterviewPlan(topics=topics), profile, interview_type, duration_s)
         if not plan.topics:
@@ -124,8 +171,19 @@ async def build_plan(
     if interview_type != "mixed":
         return plan
     slots = [i for i, t in enumerate(plan.topics) if t.kind == "fundamentals"]
-    bank = pick_topics(subjects, difficulty, len(slots), recently_asked=recent, rng=rng)
+    bank = (
+        list(selected)
+        if selected
+        else pick_topics(subjects, difficulty, len(slots), recently_asked=recent, rng=rng)
+    )
     topics = list(plan.topics)
     for i, b in zip(slots, bank, strict=False):
         topics[i] = b.model_copy(update={"time_allocation_s": topics[i].time_allocation_s})
+    if selected and len(bank) > len(slots):
+        # The candidate chose more fundamentals topics than the model planned: insert the rest
+        # after the last fundamentals slot (before the closing behavioural topic), then re-fit
+        # the time budget. The API caps the count so the plan still fits the duration.
+        at = (slots[-1] + 1) if slots else max(1, len(topics) - 1)
+        topics[at:at] = bank[len(slots) :]
+        return validate_plan(InterviewPlan(topics=topics), profile, interview_type, duration_s)
     return InterviewPlan(topics=topics)

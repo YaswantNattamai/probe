@@ -20,7 +20,7 @@ said, and weak answers are rewritten using only facts you gave.
 | **Hybrid interviewer engine** | A deterministic state machine decides *what kind* of question comes next; the LLM only judges answers and phrases questions. Predictable, testable, and robust to prompt injection. |
 | **Measured judge accuracy** | **87%** exact (95.7% actionable) agreement with 46 hand-labelled answers; rubric scores within **±1 in 96%** of cases (MAE 0.42) vs a 37% keyword baseline. Gated in CI. |
 | **No invented feedback** | Evidence quotes must be verbatim substrings of the transcript; rewrites use `[placeholders]` for unknown facts, and a checker withholds any rewrite that invents numbers or technologies (0% shown hallucinations). |
-| **Practice loop** | CS fundamentals rounds (DBMS, OS, networks, DSA, OOP) from a curated question bank, and re-answering any weak answer from the report with a before/after comparison measured the same way as the original. |
+| **Practice loop** | CS fundamentals rounds (DBMS, OS, networks, DSA, OOP) from a curated question bank — mix by subject, pick exact topics, or type your own — and re-answering any weak answer from the report with a before/after comparison measured the same way as the original. |
 | **Load-tested** | ~**50 concurrent voice interviews per process** at p95 < 50 ms server processing; 100-session task-leak test; reconnection, backpressure, rate limits and per-user cost caps. |
 
 <p align="center"><img src="docs/img/report.png" width="70%" alt="Feedback report with evidence quotes"></p>
@@ -87,7 +87,7 @@ cd ../frontend && npm install && npm run dev        # terminal 3 -> http://local
 
 ```bash
 cd backend
-pytest -q                                   # 178 tests, fake providers, real Postgres/Redis
+pytest -q                                   # 184 tests, fake providers, real Postgres/Redis
 PROBE_SPEECH_TESTS=1 pytest tests/test_speech.py   # real Whisper/Silero/Piper
 python ../eval/run_eval.py                  # LLM-judge agreement vs labelled answers
 python ../loadtest/run.py --sessions 10 50 100 --server-pid <pid>   # see docs/PERFORMANCE.md
@@ -109,7 +109,7 @@ app and proxying `/api` and `/ws`, and a compose file for a single host. A step-
 |---|---|
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | components, data flow, where state lives |
 | [PROTOCOL](docs/PROTOCOL.md) | WebSocket protocol v1, audio frame format, failure behaviour |
-| [DECISIONS](docs/DECISIONS.md) | 37 design decisions with trade-offs, and the bugs that shaped them |
+| [DECISIONS](docs/DECISIONS.md) | 38 design decisions with trade-offs, and the bugs that shaped them |
 | [PERFORMANCE](docs/PERFORMANCE.md) | speech benchmarks, latency budget, load tests, dashboards |
 | [EVAL](docs/EVAL.md) | how the LLM judge is evaluated, results and limitations |
 | [DEPLOY_AWS](docs/DEPLOY_AWS.md) | production deployment |
