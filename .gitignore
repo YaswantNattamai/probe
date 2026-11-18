@@ -14,8 +14,9 @@ __pycache__/
 node_modules/
 dist/
 # Data / models
-storage/
-models/
+/storage/
+# Anchored to the root: an unanchored "models/" also matched backend/app/models (the ORM code).
+/models/
 *.onnx
 *.log
 # OS / IDE
