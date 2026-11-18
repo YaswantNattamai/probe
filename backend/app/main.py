@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, Response
 
 from app import metrics
-from app.api import auth, health, reports, resumes, sessions
+from app.api import auth, health, reports, resumes, rooms, sessions
 from app.config import get_settings
 from app.db import engine
 from app.errors import install_error_handlers
@@ -17,6 +17,7 @@ from app.logging import configure_logging
 from app.providers.registry import get_stt, get_tts
 from app.redis_client import redis
 from app.ws import gateway
+from app.ws import rooms as room_ws
 
 
 @asynccontextmanager
@@ -57,3 +58,5 @@ app.include_router(resumes.router)
 app.include_router(sessions.router)
 app.include_router(reports.router)
 app.include_router(gateway.router)
+app.include_router(rooms.router)
+app.include_router(room_ws.router)

@@ -1,7 +1,7 @@
-import { Component, useEffect, useRef, useState, type ErrorInfo, type ReactNode } from 'react'
+import { Component, lazy, Suspense, useEffect, useRef, useState, type ErrorInfo, type ReactNode } from 'react'
 import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import {
-  IconChart, IconList, IconLogOut, IconMenu, IconPlus, IconSettings, IconUser, IconX,
+  IconChart, IconCode, IconList, IconLogOut, IconMenu, IconPlus, IconSettings, IconUser, IconX,
 } from './icons'
 import { AuthProvider, useAuth } from './lib/auth'
 import { ThemeToggle } from './lib/theme'
@@ -9,15 +9,21 @@ import AuthPage from './pages/AuthPage'
 import History from './pages/History'
 import Interview from './pages/Interview'
 import Interviews from './pages/Interviews'
+import JoinRoom from './pages/JoinRoom'
 import Landing from './pages/Landing'
 import NewInterview from './pages/NewInterview'
 import Profile from './pages/Profile'
 import Report, { SharedReport } from './pages/Report'
+import Rooms from './pages/Rooms'
 import Settings from './pages/Settings'
 import { Avatar, Button, EmptyState, Logo, PageLoader, ToastProvider, useTitle } from './ui'
 
+// The code editor is large: load it only when someone opens a practice room.
+const RoomWorkspace = lazy(() => import('./pages/RoomWorkspace'))
+
 const NAV = [
   { to: '/interviews', label: 'Interviews', icon: IconList, end: true },
+  { to: '/rooms', label: 'Practice rooms', icon: IconCode, end: false },
   { to: '/history', label: 'Progress', icon: IconChart, end: false },
   { to: '/profile', label: 'Profile', icon: IconUser, end: false },
 ]
@@ -192,11 +198,16 @@ export default function App() {
             <Route path="/login" element={<AuthRoute mode="login" />} />
             <Route path="/signup" element={<AuthRoute mode="register" />} />
             <Route path="/shared/:token" element={<SharedReport />} />
+            <Route path="/join/:invite" element={<JoinRoom />} />
+            <Route path="/room/:id" element={
+              <ErrorBoundary><Suspense fallback={<PageLoader label="Loading the editor…" />}><RoomWorkspace /></Suspense></ErrorBoundary>
+            } />
             <Route element={<AppLayout />}>
               <Route path="/interviews" element={<Interviews />} />
               <Route path="/interviews/new" element={<NewInterview />} />
               <Route path="/interviews/:id" element={<Interview />} />
               <Route path="/interviews/:id/report" element={<Report />} />
+              <Route path="/rooms" element={<Rooms />} />
               <Route path="/history" element={<History />} />
               <Route path="/profile" element={<Profile />} />
               <Route path="/settings" element={<Settings />} />

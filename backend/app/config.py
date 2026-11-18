@@ -59,6 +59,14 @@ class Settings(BaseSettings):
     # Abuse and cost control (app/services/limits.py)
     sessions_per_hour: int = 10
     practice_per_hour: int = 30
+    # Collaborative practice rooms (D39).
+    rooms_per_hour: int = 20
+    room_joins_per_10_min: int = 30  # per client IP: guests have no account to limit
+    room_token_ttl_s: int = 4 * 3600
+    room_max_participants: int = 8
+    room_max_frame_bytes: int = 256 * 1024
+    room_max_updates: int = 50_000
+    room_idle_ttl_s: int = 7 * 24 * 3600
     ws_tokens_per_10_min: int = 30
     daily_interview_minutes: int = 90
     daily_llm_tokens: int = 300_000

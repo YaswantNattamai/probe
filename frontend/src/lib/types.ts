@@ -193,3 +193,28 @@ export interface PracticeOut {
   verdict: 'better' | 'same' | 'worse'
   feedback: string
 }
+
+export interface RoomOut {
+  id: string
+  title: string
+  host_name: string
+  status: 'active' | 'ended'
+  invite_token: string
+  created_at: string
+  ended_at: string | null
+}
+
+export interface RoomToken {
+  room_id: string
+  token: string
+  expires_in: number
+  role: 'host' | 'guest'
+  name: string
+  title: string
+}
+
+export interface InviteOut {
+  title: string
+  host_name: string
+  status: 'active' | 'ended'
+}

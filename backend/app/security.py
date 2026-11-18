@@ -5,6 +5,8 @@ of one kind can never be used as another:
   access  - short-lived, authenticates REST calls (httpOnly cookie)
   refresh - long-lived, only accepted by POST /auth/refresh (httpOnly cookie, narrow path)
   ws      - ~60 s, single purpose: open the WebSocket for one specific session
+  room    - a few hours, one practice room only; also issued to guests (no account), so the
+            subject is a random guest id and the token carries the display name (D39)
 """
 
 import time
@@ -17,7 +19,7 @@ from argon2.exceptions import VerificationError
 
 from app.config import get_settings
 
-TokenType = Literal["access", "refresh", "ws"]
+TokenType = Literal["access", "refresh", "ws", "room"]
 _hasher = PasswordHasher()
 _ALGO = "HS256"
 

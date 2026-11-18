@@ -60,3 +60,4 @@ export const IconWifiOff = make(<><path d="M1 1l22 22" /><path d="M16.7 11.1A10.
 export const IconBook = make(<><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></>, 'IconBook')
 export const IconShield = make(<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />, 'IconShield')
 export const IconZap = make(<path d="M13 2L3 14h9l-1 8 10-12h-9z" />, 'IconZap')
+export const IconDownload = make(<><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" /></>, 'IconDownload')

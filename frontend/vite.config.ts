@@ -6,6 +6,10 @@ import { defineConfig } from 'vite'
 // cookies just work and no CORS configuration is needed. Production uses nginx the same way.
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    // The code editor is large but only loaded on the practice-room page (lazy route).
+    chunkSizeWarningLimit: 6000,
+  },
   server: {
     port: 5173,
     proxy: {

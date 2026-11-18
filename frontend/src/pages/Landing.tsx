@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import {
-  IconArrowRight, IconBook, IconChart, IconFile, IconMic, IconQuote, IconRefresh, IconShield, IconTarget, IconZap,
+  IconArrowRight, IconBook, IconChart, IconFile, IconMic, IconQuote, IconRefresh, IconShield, IconTarget, IconUsers, IconZap,
 } from '../icons'
 import { ThemeToggle } from '../lib/theme'
 import { Avatar, Button, Logo, useTitle } from '../ui'
@@ -10,8 +10,8 @@ const FEATURES = [
   { icon: IconTarget, title: 'About your own work', text: 'Questions come from your resume: the problem, your decisions, trade-offs and results. Claims like "500 users" get challenged.' },
   { icon: IconBook, title: 'CS fundamentals rounds', text: 'DBMS, operating systems, networks, data structures and OOP, at the difficulty you choose, with new questions each time.' },
   { icon: IconQuote, title: 'Feedback with evidence', text: 'Every score quotes what you actually said. No generic advice and no invented facts in the suggested answers.' },
-  { icon: IconRefresh, title: 'Practise until it lands', text: 'Re-answer any weak question and see exactly what improved and what is still missing.' },
-  { icon: IconChart, title: 'Track your progress', text: 'Scores across interviews, your most common weakness, and the point interviewers most often had to ask about.' },
+  { icon: IconRefresh, title: 'Practise until it lands', text: 'Re-answer any weak question and see exactly what improved, then track your scores across interviews.' },
+  { icon: IconUsers, title: 'Mock coding rounds with friends', text: 'A shared code editor with live cursors, a timer and Run for Python and JavaScript. Friends join from a link, no account needed.' },
 ]
 
 const STEPS = [
