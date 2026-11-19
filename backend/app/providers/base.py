@@ -8,7 +8,7 @@ from collections.abc import AsyncIterator, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
-from typing import Literal, Protocol, TypeVar
+from typing import Any, Literal, Protocol, TypeVar
 
 from pydantic import BaseModel
 
@@ -39,8 +39,61 @@ class ProviderError(Exception):
         self.retry_after_s = retry_after_s  # server-suggested wait (e.g. 429 rate limiting)
 
 
+# --- Tool calling (the agent loop, D40) ------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class ToolSpec:
+    """A tool the model may call: name, what it does, and a JSON schema for its arguments."""
+
+    name: str
+    description: str
+    parameters: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class ToolCall:
+    id: str
+    name: str
+    args: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class AgentTurn:
+    """One model reply: text and/or tool calls. `raw` is the provider's own message, sent back
+    verbatim on the next step (Gemini needs its thought signatures returned unchanged)."""
+
+    text: str
+    calls: tuple[ToolCall, ...] = ()
+    raw: Any = None
+
+
+@dataclass(frozen=True)
+class UserTurn:
+    text: str
+
+
+@dataclass(frozen=True)
+class ToolResults:
+    """Observations returned to the model: one JSON-able result per call."""
+
+    results: tuple[tuple[ToolCall, dict[str, Any]], ...]
+
+
+AgentEntry = UserTurn | AgentTurn | ToolResults
+
+
 class LLMProvider(Protocol):
     name: str
+
+    async def agent_step(
+        self,
+        system: str,
+        history: list[AgentEntry],
+        tools: list[ToolSpec],
+        *,
+        temperature: float = 0.3,
+    ) -> AgentTurn: ...
 
     def stream_text(
         self, messages: list[Message], *, temperature: float = 0.7, max_tokens: int = 300

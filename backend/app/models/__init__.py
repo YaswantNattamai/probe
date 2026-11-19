@@ -2,12 +2,16 @@
 
 from app.models.base import Base
 from app.models.entities import (
+    AgentNote,
+    AgentRun,
     AuditLog,
     CandidateProfile,
+    CoachMessage,
     CollabRoom,
     InterviewPlanRow,
     InterviewSession,
     PracticeAttempt,
+    PrepPlan,
     Report,
     Resume,
     Turn,
@@ -17,13 +21,17 @@ from app.models.entities import (
 )
 
 __all__ = [
+    "AgentNote",
+    "AgentRun",
     "AuditLog",
     "Base",
     "CandidateProfile",
+    "CoachMessage",
     "CollabRoom",
     "InterviewPlanRow",
     "InterviewSession",
     "PracticeAttempt",
+    "PrepPlan",
     "Report",
     "Resume",
     "Turn",

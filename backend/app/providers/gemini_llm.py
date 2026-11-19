@@ -5,6 +5,11 @@ API used:
   config.response_mime_type="application/json" plus config.response_json_schema.
 - await client.aio.models.generate_content_stream(...): async iterator of partial responses.
 - response.usage_metadata.{prompt_token_count, candidates_token_count, thoughts_token_count}
+- Function calling: config.tools=[Tool(function_declarations=[FunctionDeclaration(
+  name, description, parameters_json_schema)])], automatic function calling disabled (our own
+  loop runs the tools); response.function_calls; results go back as
+  Part.from_function_response(name, response). The model's own Content is resent verbatim so
+  its thought signatures survive (required by thinking models).
 """
 
 import re
@@ -15,7 +20,18 @@ from google import genai
 from google.genai import errors, types
 from pydantic import ValidationError
 
-from app.providers.base import Message, ProviderError, T, record_usage
+from app.providers.base import (
+    AgentEntry,
+    AgentTurn,
+    Message,
+    ProviderError,
+    T,
+    ToolCall,
+    ToolResults,
+    ToolSpec,
+    UserTurn,
+    record_usage,
+)
 
 _RETRYABLE_CODES = {408, 429, 500, 502, 503, 504}
 
@@ -113,3 +129,73 @@ class GeminiLLM:
             raise self._error(exc) from exc
         finally:
             self._record(usage)
+
+    async def agent_step(
+        self,
+        system: str,
+        history: list[AgentEntry],
+        tools: list[ToolSpec],
+        *,
+        temperature: float = 0.3,
+    ) -> AgentTurn:
+        contents: list[types.Content] = []
+        for entry in history:
+            if isinstance(entry, UserTurn):
+                contents.append(
+                    types.Content(role="user", parts=[types.Part.from_text(text=entry.text)])
+                )
+            elif isinstance(entry, AgentTurn):
+                if isinstance(entry.raw, types.Content):
+                    contents.append(entry.raw)  # verbatim: keeps thought signatures
+                else:
+                    parts = [types.Part.from_text(text=entry.text)] if entry.text else []
+                    parts += [
+                        types.Part(function_call=types.FunctionCall(name=c.name, args=c.args))
+                        for c in entry.calls
+                    ]
+                    contents.append(types.Content(role="model", parts=parts))
+            elif isinstance(entry, ToolResults):
+                contents.append(
+                    types.Content(
+                        role="user",
+                        parts=[
+                            types.Part.from_function_response(name=call.name, response=result)
+                            for call, result in entry.results
+                        ],
+                    )
+                )
+        config = types.GenerateContentConfig(
+            system_instruction=system,
+            temperature=temperature,
+            thinking_config=self._thinking,
+            tools=[
+                types.Tool(
+                    function_declarations=[
+                        types.FunctionDeclaration(
+                            name=t.name,
+                            description=t.description,
+                            parameters_json_schema=t.parameters,
+                        )
+                        for t in tools
+                    ]
+                )
+            ],
+            automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+        )
+        try:
+            resp = await self._client.aio.models.generate_content(
+                model=self.model, contents=contents, config=config
+            )
+        except errors.APIError as exc:
+            raise self._error(exc) from exc
+        self._record(resp.usage_metadata)
+        content = resp.candidates[0].content if resp.candidates else None
+        parts = (content.parts or []) if content else []
+        text = "".join(p.text for p in parts if p.text and not p.thought)
+        calls = tuple(
+            ToolCall(id=fc.id or f"call_{i}", name=fc.name or "", args=dict(fc.args or {}))
+            for i, fc in enumerate(resp.function_calls or [])
+        )
+        if not text and not calls:
+            raise ProviderError(self.name, "empty agent reply", retryable=True)
+        return AgentTurn(text=text.strip(), calls=calls, raw=content)

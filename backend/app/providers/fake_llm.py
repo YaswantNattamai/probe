@@ -6,15 +6,27 @@ queuing an Exception to simulate provider failures.
 """
 
 import asyncio
+import json
 import re
 from collections import defaultdict, deque
 from collections.abc import AsyncIterator, Callable
+from datetime import date, timedelta
 from typing import Any
 
 from pydantic import BaseModel
 
 from app.engine.prompts import extract_task_input, extract_untrusted
-from app.providers.base import Message, T, record_usage
+from app.providers.base import (
+    AgentEntry,
+    AgentTurn,
+    Message,
+    T,
+    ToolCall,
+    ToolResults,
+    ToolSpec,
+    UserTurn,
+    record_usage,
+)
 from app.schemas.ai import (
     AnswerAssessment,
     CandidateProfile,
@@ -27,6 +39,7 @@ from app.schemas.ai import (
 from app.schemas.report import DimensionJudgement, SayItBetterDraft, TopicJudgement
 
 TEXT = "text"
+AGENT = "AgentTurn"
 
 
 class FakeLLM:
@@ -68,6 +81,24 @@ class FakeLLM:
         if responder is None:
             raise NotImplementedError(f"FakeLLM has no responder for {schema.__name__}")
         return schema.model_validate(responder(messages).model_dump())
+
+    async def agent_step(
+        self,
+        system: str,
+        history: list[AgentEntry],
+        tools: list[ToolSpec],
+        *,
+        temperature: float = 0.3,
+    ) -> AgentTurn:
+        self.calls.append((AGENT, []))
+        record_usage(sum(len(str(h)) for h in history) // 8, 40)
+        await asyncio.sleep(0)
+        if self._queued[AGENT]:
+            value = self._queued[AGENT].popleft()
+            if isinstance(value, Exception):
+                raise value
+            return value  # type: ignore[no-any-return]
+        return _fake_agent(system, history, tools)
 
     async def stream_text(
         self, messages: list[Message], *, temperature: float = 0.7, max_tokens: int = 300
@@ -338,3 +369,65 @@ def _fake_line(messages: list[Message]) -> str:
     if action == "NEXT_TOPIC":
         return f"Okay, thanks. Moving on. {question}"
     return "Thanks, that's the end of our interview. Your feedback will be ready shortly."
+
+
+def _fake_agent(system: str, history: list[AgentEntry], tools: list[ToolSpec]) -> AgentTurn:
+    """Scripted coach: gather evidence, then propose a plan built from it (or just answer)."""
+    names = {t.name for t in tools}
+    results = [r for h in history if isinstance(h, ToolResults) for r in h.results]
+    called = {c.name for c, _ in results}
+    first = next(h.text for h in history if isinstance(h, UserTurn))
+    m = re.search(r"<task_input>\n(.*?)\n</task_input>", first, re.S)
+    goal: dict[str, Any] = json.loads(m.group(1)) if m else {}
+    chat = "TASK: answer the candidate" in system
+    if "get_progress" not in called:
+        calls = [
+            ToolCall("f1", "get_progress", {}),
+            ToolCall("f2", "get_weak_answers", {"limit": 5}),
+        ]
+        if "get_plan" in names:
+            calls.append(ToolCall("f3", "get_plan", {}))
+        return AgentTurn("", tuple(calls))
+    wants_change = chat and re.search(r"swap|move|change|shorter|add", first, re.I) is not None
+    proposed = any(c.name == "propose_plan" and r.get("accepted") for c, r in results)
+    if (not chat or wants_change) and not proposed and goal:
+        weak = next((r for c, r in results if c.name == "get_weak_answers"), {}).get(
+            "weak_answers", []
+        )
+        start = date.fromisoformat(goal["plan_window"][0])
+        end = date.fromisoformat(goal["plan_window"][1])
+        budget = int(goal["minutes_per_day"])
+        days: list[dict[str, Any]] = []
+        day = start
+        while day <= end and len(days) < 7:
+            tasks: list[dict[str, Any]] = [
+                {
+                    "kind": "interview",
+                    "title": "CS mock",
+                    "why": "Fake coach: weakest subject first.",
+                    "minutes": min(15, budget),
+                    "interview_type": "cs_fundamentals",
+                    "subjects": ["dbms"],
+                }
+            ]
+            if not days and weak and budget >= 20:
+                tasks.append(
+                    {
+                        "kind": "practice",
+                        "title": "Re-answer a weak answer",
+                        "why": "It missed key points.",
+                        "minutes": 5,
+                        "report_id": weak[0]["report_id"],
+                        "turn_idx": weak[0]["turn_idx"],
+                    }
+                )
+            days.append({"date": day.isoformat(), "focus": "CS fundamentals", "tasks": tasks})
+            day += timedelta(days=1)
+        args: dict[str, Any] = {"summary": "Fake plan: weakest areas first.", "days": days}
+        if "TASK: the candidate just finished" in system:
+            args["changes"] = ["Fake: refreshed after your latest interview."]
+        return AgentTurn("", (ToolCall("f9", "propose_plan", args),))
+    reply = "Fake coach: focus on your weakest subject today."
+    if wants_change:
+        reply += " I've suggested an update to your plan for you to approve."
+    return AgentTurn(reply)

@@ -1,11 +1,12 @@
 """All tables. Every user-owned row is reachable from users.id and cascades on delete."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import (
     Boolean,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -182,6 +183,69 @@ class CollabRoom(IdMixin, TimestampMixin, Base):
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     document: Mapped[bytes | None] = mapped_column(LargeBinary)  # archived updates when ended
+    # Optional problem text the host's editor starts with (e.g. a room opened from a prep plan).
+    seed_problem: Mapped[str | None] = mapped_column(Text)
+
+
+class PrepPlan(IdMixin, TimestampMixin, Base):
+    """A goal ("Amazon SDE interview on 5 Dec") and the coach agent's day-by-day plan (D40)."""
+
+    __tablename__ = "prep_plans"
+    user_id: Mapped[uuid.UUID] = mapped_column(user_fk(), index=True, nullable=False)
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    company: Mapped[str | None] = mapped_column(String(80))
+    role: Mapped[str | None] = mapped_column(String(80))
+    interview_date: Mapped[date] = mapped_column(Date, nullable=False)
+    focus: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    minutes_per_day: Mapped[int] = mapped_column(Integer, nullable=False)
+    # building -> active -> archived
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="building")
+    plan: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # {summary, days: [...]}
+    proposal: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # a suggested update
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class AgentRun(IdMixin, TimestampMixin, Base):
+    """One run of the coach agent: why it ran, every step it took, and what it cost."""
+
+    __tablename__ = "agent_runs"
+    plan_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("prep_plans.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(user_fk(), index=True, nullable=False)
+    trigger: Mapped[str] = mapped_column(String(20), nullable=False)  # create|report|manual|chat
+    # queued -> running -> completed | fallback | failed
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="queued")
+    steps: Mapped[list[Any]] = mapped_column(JSONB, nullable=False, default=list)
+    final_text: Mapped[str | None] = mapped_column(Text)
+    error: Mapped[str | None] = mapped_column(Text)
+    input_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class CoachMessage(IdMixin, TimestampMixin, Base):
+    __tablename__ = "coach_messages"
+    plan_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("prep_plans.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(user_fk(), nullable=False)
+    role: Mapped[str] = mapped_column(String(10), nullable=False)  # user | coach
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    run_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("agent_runs.id", ondelete="SET NULL")
+    )
+
+
+class AgentNote(IdMixin, TimestampMixin, Base):
+    """The coach's long-term memory: short notes it chose to save, recalled by search."""
+
+    __tablename__ = "agent_notes"
+    user_id: Mapped[uuid.UUID] = mapped_column(user_fk(), index=True, nullable=False)
+    kind: Mapped[str] = mapped_column(
+        String(20), nullable=False
+    )  # goal|weakness|preference|progress
+    text: Mapped[str] = mapped_column(Text, nullable=False)
 
 
 class AuditLog(IdMixin, TimestampMixin, Base):

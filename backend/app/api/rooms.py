@@ -36,6 +36,7 @@ class RoomOut(BaseModel):
     invite_token: str
     created_at: datetime
     ended_at: datetime | None
+    seed_problem: str | None = None
 
 
 class InviteOut(BaseModel):
@@ -66,6 +67,7 @@ def _out(r: CollabRoom) -> RoomOut:
         invite_token=r.invite_token,
         created_at=r.created_at,
         ended_at=r.ended_at,
+        seed_problem=r.seed_problem,
     )
 
 

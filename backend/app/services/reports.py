@@ -107,6 +107,16 @@ async def generate_report(report_id: uuid.UUID, *, may_retry: bool = False) -> s
             report.error = "We couldn't generate this report. Please try again later."
             await db.commit()
             return "failed"
+        try:
+            from app.services.prep import after_report  # local import: avoids an import cycle
+
+            session = await db.get(InterviewSession, report.session_id)
+            if session is not None:
+                await after_report(db, session)
+        except Exception:  # noqa: BLE001 - the plan update is best-effort; the report is done
+            log.exception(
+                "prep plan update after report failed", extra={"report_id": str(report_id)}
+            )
         return "done"
 
 

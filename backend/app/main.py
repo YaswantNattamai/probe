@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, Response
 
 from app import metrics
-from app.api import auth, health, reports, resumes, rooms, sessions
+from app.api import auth, health, plans, reports, resumes, rooms, sessions
 from app.config import get_settings
 from app.db import engine
 from app.errors import install_error_handlers
@@ -59,4 +59,5 @@ app.include_router(sessions.router)
 app.include_router(reports.router)
 app.include_router(gateway.router)
 app.include_router(rooms.router)
+app.include_router(plans.router)
 app.include_router(room_ws.router)

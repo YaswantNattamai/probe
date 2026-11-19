@@ -79,12 +79,19 @@ async def generate_report(ctx: dict[str, Any], report_id: str) -> str:
     return result
 
 
+async def run_coach(ctx: dict[str, Any], run_id: str) -> str:
+    """One run of the prep coach agent (plan creation, a re-plan, or a chat reply)."""
+    from app.services.prep import execute_run  # local import: keeps worker start-up light
+
+    return await execute_run(uuid.UUID(run_id))
+
+
 async def _startup(_: dict[str, Any]) -> None:
     configure_logging()
 
 
 class WorkerSettings:
-    functions: ClassVar[list[Any]] = [parse_resume, generate_report]
+    functions: ClassVar[list[Any]] = [parse_resume, generate_report, run_coach]
     redis_settings = redis_settings()
     on_startup = _startup
     max_tries = JOB_MAX_TRIES

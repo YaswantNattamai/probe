@@ -17,7 +17,15 @@ import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 
 from app.metrics import PROVIDER_ERRORS, PROVIDER_LATENCY
-from app.providers.base import LLMProvider, Message, ProviderError, T
+from app.providers.base import (
+    AgentEntry,
+    AgentTurn,
+    LLMProvider,
+    Message,
+    ProviderError,
+    T,
+    ToolSpec,
+)
 
 
 def backoff_delay(attempt: int, base_s: float = 0.25, cap_s: float = 4.0) -> float:
@@ -92,6 +100,24 @@ class ResilientLLM:
             lambda: self.inner.structured(messages, schema, temperature=temperature),
             provider=self.name,
             operation=f"structured:{schema.__name__}",
+            timeout_s=self.structured_timeout_s,
+            retries=self.retries,
+            max_retry_after_s=self.max_retry_after_s,
+        )
+
+    async def agent_step(
+        self,
+        system: str,
+        history: list[AgentEntry],
+        tools: list[ToolSpec],
+        *,
+        temperature: float = 0.3,
+    ) -> AgentTurn:
+        """One agent turn has no side effects (tools run in our loop), so it's safe to retry."""
+        return await with_retries(
+            lambda: self.inner.agent_step(system, history, tools, temperature=temperature),
+            provider=self.name,
+            operation="agent_step",
             timeout_s=self.structured_timeout_s,
             retries=self.retries,
             max_retry_after_s=self.max_retry_after_s,

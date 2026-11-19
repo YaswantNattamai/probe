@@ -156,6 +156,9 @@ async def practise(
     await db.commit()
     await db.refresh(attempt)
     await record_usage(db, report.session_id, report.user_id, usage)
+    from app.services.prep import after_practice  # local import: avoids an import cycle
+
+    await after_practice(db, report.user_id, report.id, turn_idx)
     return to_out(attempt, before)
 
 
