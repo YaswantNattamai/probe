@@ -185,7 +185,8 @@ export function ReportView({ report, practice }: { report: ReportOut; practice?:
             </p>
           </div>
           {report.say_it_better.map((item) => (
-            <Card key={item.turn_idx} className="space-y-4 text-sm">
+            <Card key={item.turn_idx} className="scroll-mt-24 space-y-4 text-sm">
+              <span id={`answer-${item.turn_idx}`} className="block" />
               <p className="font-medium text-slate-900 dark:text-white">{item.question}</p>
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
@@ -254,6 +255,13 @@ export default function Report() {
   useEffect(() => {
     api<SessionDetail>('GET', `/sessions/${id}`).then(setSession).catch(() => {})
   }, [id])
+
+  // Opened from a plan's practice task (#answer-N): scroll to that answer once it renders.
+  const ready = report?.status === 'done'
+  useEffect(() => {
+    if (!ready || !location.hash.startsWith('#answer-')) return
+    window.setTimeout(() => document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300)
+  }, [ready])
 
   useEffect(() => {
     let timer: number | undefined

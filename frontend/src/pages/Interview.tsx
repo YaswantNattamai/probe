@@ -290,12 +290,13 @@ export default function Interview() {
             <h1 className="text-xl font-semibold tracking-tight">{ended === 'time_up' ? "Time's up. Nice work!" : 'Interview complete'}</h1>
             <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
               Your feedback report is ready about a minute after the interview ends: scores with quotes from your
-              answers, delivery metrics, and stronger versions of your weakest answers to practise.
+              answers, delivery metrics, and stronger versions of your weakest answers to practise. If you have a
+              prep plan, your coach updates it from this report.
             </p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
             <Link to={`/interviews/${id}/report`}><Button size="lg" className="w-full">View feedback report <IconArrowRight size={18} /></Button></Link>
-            <Link to="/interviews"><Button size="lg" variant="secondary" className="w-full">Back to interviews</Button></Link>
+            <Link to="/plan"><Button size="lg" variant="secondary" className="w-full">Back to your prep plan</Button></Link>
           </div>
         </Card>
       </div>

@@ -88,11 +88,17 @@ def json_schema(model: type[BaseModel]) -> dict[str, Any]:
     schema = model.model_json_schema()
     defs = schema.pop("$defs", {})
 
-    def resolve(node: Any) -> Any:
+    def resolve(node: Any, in_properties: bool = False) -> Any:
         if isinstance(node, dict):
-            if "$ref" in node:
+            if "$ref" in node and not in_properties:
                 return resolve(defs[node["$ref"].rsplit("/", 1)[-1]])
-            return {k: resolve(v) for k, v in node.items() if k != "title"}
+            # Drop schema "title" labels, but never a field that is itself called "title"
+            # (keys inside "properties" are field names, not schema keywords).
+            return {
+                k: resolve(v, in_properties=(k == "properties" and not in_properties))
+                for k, v in node.items()
+                if in_properties or k != "title"
+            }
         if isinstance(node, list):
             return [resolve(v) for v in node]
         return node

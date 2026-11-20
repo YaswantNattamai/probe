@@ -153,8 +153,10 @@ export function Segmented<T extends string | number>({
 // --- Surfaces ----------------------------------------------------------------------------------
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
+  // Default padding unless the caller sets its own (two padding classes would conflict).
+  const padding = /(^|\s)p-\d/.test(className) ? '' : 'p-6'
   return (
-    <div className={`rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 ${className}`}>
+    <div className={`rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 ${padding} ${className}`}>
       {children}
     </div>
   )

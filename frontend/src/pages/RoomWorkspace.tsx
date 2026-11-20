@@ -359,16 +359,16 @@ export default function RoomWorkspace() {
 
   // First time the host's room is live: seed the problem template and starter code once.
   useEffect(() => {
-    if (status !== 'live' || !isHost || initialised.current || !doc || !meta || !code || !problem) return
+    if (status !== 'live' || !isHost || initialised.current || !doc || !meta || !code || !problem || !room) return
     initialised.current = true
     if (meta.get('initialized')) return
     doc.transact(() => {
-      if (problem.length === 0) problem.insert(0, PROBLEM_TEMPLATE)
+      if (problem.length === 0) problem.insert(0, room.seed_problem || PROBLEM_TEMPLATE)
       if (code.length === 0) code.insert(0, STARTERS.python)
       meta.set('language', 'python')
       meta.set('initialized', true)
     })
-  }, [status, isHost, doc, meta, code, problem])
+  }, [status, isHost, doc, meta, code, problem, room])
 
   function changeLanguage(next: string) {
     if (!doc || !meta || !code) return

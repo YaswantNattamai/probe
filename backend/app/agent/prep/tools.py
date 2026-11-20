@@ -10,13 +10,16 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from app.agent.loop import Tool, ToolError
+from app.agent.loop import Budget, Tool, ToolError
 from app.agent.prep.data import PrepData, progress_summary
 from app.agent.prep.plan import check_proposal
 from app.agent.prep.schemas import Goal, PlanProposal
 from app.engine.cs_bank import Subject, load_bank
 
 Mode = Literal["create", "replan", "chat"]
+
+# Per run: enough to gather evidence and fix a rejected plan twice, not enough to wander.
+BUDGET = Budget(max_steps=8, max_calls_per_tool=3, max_tokens=80_000, deadline_s=240)
 
 
 @dataclass

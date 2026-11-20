@@ -202,6 +202,7 @@ export interface RoomOut {
   invite_token: string
   created_at: string
   ended_at: string | null
+  seed_problem?: string | null
 }
 
 export interface RoomToken {
@@ -217,4 +218,76 @@ export interface InviteOut {
   title: string
   host_name: string
   status: 'active' | 'ended'
+}
+
+export type PlanFocus = 'projects' | 'cs' | 'dsa' | 'behavioural'
+
+export interface PlanTask {
+  id: string
+  kind: 'interview' | 'practice' | 'room' | 'review'
+  title: string
+  why: string
+  minutes: number
+  params: Record<string, unknown>
+  status: 'todo' | 'in_progress' | 'done' | 'skipped'
+  session_id?: string | null
+  room_id?: string | null
+}
+
+export interface PlanDay {
+  date: string
+  focus: string
+  tasks: PlanTask[]
+}
+
+export interface PlanDoc {
+  summary: string
+  changes: string[]
+  source: 'agent' | 'baseline'
+  days: PlanDay[]
+}
+
+export interface AgentStep {
+  index: number
+  kind: 'tool' | 'final' | 'stopped'
+  tool: string
+  label: string
+  ok: boolean
+  note: string
+  ms: number
+}
+
+export interface AgentRunOut {
+  id: string
+  trigger: 'create' | 'report' | 'manual' | 'chat'
+  status: 'queued' | 'running' | 'completed' | 'fallback' | 'failed'
+  steps: AgentStep[]
+  error: string | null
+  input_tokens: number
+  output_tokens: number
+  created_at: string
+  finished_at: string | null
+}
+
+export interface PrepPlanOut {
+  id: string
+  title: string
+  company: string | null
+  role: string | null
+  interview_date: string
+  days_left: number
+  focus: PlanFocus[]
+  minutes_per_day: number
+  status: 'building' | 'active' | 'archived'
+  plan: PlanDoc | null
+  proposal: { doc: PlanDoc; trigger: string; run_id: string; created_at: string } | null
+  version: number
+  latest_run: AgentRunOut | null
+}
+
+export interface CoachMessageOut {
+  id: string
+  role: 'user' | 'coach'
+  content: string
+  created_at: string
 }

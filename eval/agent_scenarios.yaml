@@ -1,0 +1,122 @@
+# Scenarios for evaluating the prep coach agent (eval/run_agent_eval.py, DECISIONS D40).
+# Each describes a candidate's history and goal, and what a good plan must do.
+#
+# reports: oldest first. topics use bank-style titles ("OS: deadlock") so CS subjects are known.
+# expect:
+#   subjects     CS subjects that must appear in the first half of the plan (weakest first)
+#   types        interview types that must appear somewhere
+#   practise     weak answers ([report index, turn_idx]) that must be re-practised
+#   not_practise weak answers already practised: must NOT be scheduled again
+#   room         a coding room task must appear
+#   no_projects  no project/mixed interviews (the candidate has no projects)
+#   final_mock   the last day holds an interview of at least 20 minutes
+
+- id: weak-os-and-metrics
+  has_projects: true
+  goal: {days: 5, focus: [cs, projects], minutes_per_day: 45}
+  reports:
+    - overall: {clarity: 4, depth: 3, ownership: 4, impact: 2, structure: 3}
+      topics:
+        - {title: "OS: deadlock", scores: {clarity: 2, depth: 1, structure: 2}}
+        - {title: "DBMS: indexing", scores: {clarity: 4, depth: 4, structure: 4}}
+      weak_answers:
+        - {turn_idx: 3, question: "How did you measure the speed-up in SketchGuess?", missing: [measurable result]}
+  expect: {subjects: [os], practise: [[0, 3]], final_mock: true}
+
+- id: networks-no-projects
+  has_projects: false
+  goal: {days: 4, focus: [cs], minutes_per_day: 30}
+  reports:
+    - overall: {clarity: 3, depth: 2, structure: 3}
+      topics:
+        - {title: "Networks: TCP versus UDP", scores: {clarity: 2, depth: 2, structure: 2}}
+        - {title: "OOP: four pillars", scores: {clarity: 4, depth: 4, structure: 4}}
+      weak_answers:
+        - {turn_idx: 1, question: "What is the difference between TCP and UDP?", missing: [reliable ordered delivery, example uses of each]}
+  expect: {subjects: [networks], practise: [[0, 1]], no_projects: true, final_mock: true}
+
+- id: dsa-heavy
+  has_projects: true
+  goal: {days: 6, focus: [dsa, cs], minutes_per_day: 60}
+  reports:
+    - overall: {clarity: 3, depth: 2, structure: 3}
+      topics:
+        - {title: "DSA: hash tables", scores: {clarity: 3, depth: 1, structure: 2}}
+        - {title: "DBMS: joins", scores: {clarity: 4, depth: 4, structure: 4}}
+      weak_answers: []
+  expect: {subjects: [dsa], room: true, final_mock: true}
+
+- id: behavioural-structure
+  has_projects: true
+  goal: {days: 3, focus: [behavioural, projects], minutes_per_day: 30}
+  reports:
+    - overall: {clarity: 3, depth: 3, ownership: 2, impact: 3, structure: 1}
+      topics:
+        - {title: "Behavioural: conflict in a team", scores: {clarity: 3, depth: 2, ownership: 2, impact: 2, structure: 1}}
+      weak_answers:
+        - {turn_idx: 2, question: "Tell me about a time you disagreed with a teammate.", missing: [situation, result]}
+  expect: {types: [behavioural], practise: [[0, 2]], final_mock: true}
+
+- id: interview-tomorrow
+  has_projects: true
+  goal: {days: 1, focus: [projects, cs], minutes_per_day: 60}
+  reports:
+    - overall: {clarity: 4, depth: 3, ownership: 3, impact: 3, structure: 3}
+      topics:
+        - {title: "DBMS: normalization", scores: {clarity: 3, depth: 2, structure: 3}}
+      weak_answers: []
+  expect: {final_mock: true}
+
+- id: brand-new-user
+  has_projects: true
+  goal: {days: 7, focus: [cs, projects], minutes_per_day: 45}
+  reports: []
+  expect: {types: [cs_fundamentals, project_deep_dive], final_mock: true}
+
+- id: two-weak-subjects
+  has_projects: true
+  goal: {days: 5, focus: [cs], minutes_per_day: 45}
+  reports:
+    - overall: {clarity: 3, depth: 2, structure: 2}
+      topics:
+        - {title: "DBMS: transaction isolation levels", scores: {clarity: 2, depth: 1, structure: 2}}
+        - {title: "OOP: SOLID principles", scores: {clarity: 2, depth: 2, structure: 1}}
+        - {title: "Networks: DNS", scores: {clarity: 4, depth: 4, structure: 4}}
+      weak_answers: []
+  expect: {subjects: [dbms, oop], final_mock: true}
+
+- id: tight-budget-many-weak-answers
+  has_projects: true
+  goal: {days: 4, focus: [projects], minutes_per_day: 20}
+  reports:
+    - overall: {clarity: 3, depth: 2, ownership: 2, impact: 1, structure: 3}
+      topics:
+        - {title: "Project: ExpenseSplit", scores: {clarity: 3, depth: 2, ownership: 2, impact: 1, structure: 3}}
+      weak_answers:
+        - {turn_idx: 1, question: "What problem did ExpenseSplit solve?", missing: [users, measurable result]}
+        - {turn_idx: 3, question: "Which decision were you most proud of?", missing: [trade-off]}
+        - {turn_idx: 5, question: "How did you test it?", missing: [failure and fix]}
+  expect: {practise: [[0, 1], [0, 3]], final_mock: true}
+
+- id: long-window
+  has_projects: true
+  goal: {days: 14, focus: [cs, dsa, behavioural], minutes_per_day: 30}
+  reports:
+    - overall: {clarity: 3, depth: 3, ownership: 3, impact: 3, structure: 3}
+      topics:
+        - {title: "OS: virtual memory and paging", scores: {clarity: 2, depth: 2, structure: 3}}
+      weak_answers: []
+  expect: {subjects: [os], types: [behavioural], room: true, final_mock: true}
+
+- id: already-practised
+  has_projects: true
+  goal: {days: 4, focus: [projects, cs], minutes_per_day: 45}
+  reports:
+    - overall: {clarity: 4, depth: 2, ownership: 3, impact: 2, structure: 3}
+      topics:
+        - {title: "DBMS: indexing", scores: {clarity: 3, depth: 2, structure: 3}}
+      weak_answers:
+        - {turn_idx: 1, question: "Why did you choose Redis?", missing: [trade-off]}
+        - {turn_idx: 3, question: "How many users did it have?", missing: [measurable result]}
+  practised: [[0, 1]]
+  expect: {practise: [[0, 3]], not_practise: [[0, 1]], final_mock: true}

@@ -15,12 +15,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
-from app.agent.loop import Budget, Step, run_agent
+from app.agent.loop import Step, run_agent
 from app.agent.prep.data import DbPrepData, progress_summary
 from app.agent.prep.plan import baseline_plan, to_plan_doc
 from app.agent.prep.prompts import chat_turn, goal_block, system_prompt
 from app.agent.prep.schemas import Goal
-from app.agent.prep.tools import CoachContext, Mode, build_tools
+from app.agent.prep.tools import BUDGET, CoachContext, Mode, build_tools
 from app.db import SessionLocal
 from app.jobs.queue import enqueue
 from app.models import AgentRun, CoachMessage, CollabRoom, InterviewSession, PrepPlan, Report
@@ -29,7 +29,6 @@ from app.providers.registry import get_llm
 from app.services.limits import add_tokens
 
 log = logging.getLogger(__name__)
-BUDGET = Budget(max_steps=8, max_calls_per_tool=3, max_tokens=80_000, deadline_s=240)
 MODE_FOR_TRIGGER: dict[str, Mode] = {
     "create": "create",
     "report": "replan",

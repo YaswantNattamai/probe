@@ -10,7 +10,7 @@ const FEATURES = [
   { icon: IconTarget, title: 'About your own work', text: 'Questions come from your resume: the problem, your decisions, trade-offs and results. Claims like "500 users" get challenged.' },
   { icon: IconBook, title: 'CS fundamentals rounds', text: 'DBMS, operating systems, networks, data structures and OOP, at the difficulty you choose, with new questions each time.' },
   { icon: IconQuote, title: 'Feedback with evidence', text: 'Every score quotes what you actually said. No generic advice and no invented facts in the suggested answers.' },
-  { icon: IconRefresh, title: 'Practise until it lands', text: 'Re-answer any weak question and see exactly what improved, then track your scores across interviews.' },
+  { icon: IconRefresh, title: 'A coach that plans your prep', text: 'Set your interview date. Your AI coach reads your reports, builds a day-by-day plan, and adapts it after every interview.' },
   { icon: IconUsers, title: 'Mock coding rounds with friends', text: 'A shared code editor with live cursors, a timer and Run for Python and JavaScript. Friends join from a link, no account needed.' },
 ]
 

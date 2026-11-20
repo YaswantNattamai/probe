@@ -173,3 +173,14 @@ def test_lexical_retrieval_ranks_the_matching_note_first(query: str, best: int) 
         "TCP handshake mixed up",
     ]
     assert rank(query, docs)[0] == best
+
+
+def test_schema_keeps_a_field_named_title() -> None:
+    """Regression: stripping schema "title" labels also deleted a real field called "title",
+    and Gemini rejected the tool ("requires unspecified property 'title'")."""
+    from app.agent.prep.schemas import PlanProposal
+
+    task = json_schema(PlanProposal)["properties"]["days"]["items"]["properties"]["tasks"]["items"]
+    assert "title" in task["properties"] and "title" in task["required"]
+    assert all(set(task["required"]) <= set(task["properties"]) for task in [task])
+    assert "title" not in task  # the schema's own label is still removed

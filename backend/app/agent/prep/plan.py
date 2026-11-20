@@ -169,20 +169,24 @@ def baseline_plan(
     before. No AI involved."""
     window = plan_window(goal)
     weak_subjects = [s.lower() for s in progress.get("weakest_cs_subjects", [])]
-    subject_keys = [
+    # Weakest subjects first (in order of weakness), then the rest for breadth.
+    weakest = [
         k
+        for w in weak_subjects
         for k in SUBJECTS
-        if any(k == w or load_bank().subjects[k].label.lower().startswith(w) for w in weak_subjects)
-    ] or list(SUBJECTS)
+        if k == w or load_bank().subjects[k].label.lower().startswith(w)
+    ]
+    subject_keys = list(dict.fromkeys(weakest)) + [k for k in SUBJECTS if k not in weakest]
     focus = list(goal.focus) or ["cs"]
     if "projects" in focus and not has_projects:
         focus = [f for f in focus if f != "projects"] or ["cs"]
     practice = [a for a in weak_answers if not a.get("practised")][:3]
     days: list[DayProposal] = []
+    cs_days = 0  # rotate subjects per CS day, not per calendar day
     for i, day in enumerate(window):
         budget = goal.minutes_per_day
         tasks: list[TaskProposal] = []
-        if i == len(window) - 1 and len(window) > 1:
+        if i == len(window) - 1:  # the last day (even if it's the only one): a full mock
             kind = "mixed" if has_projects else "cs_fundamentals"
             tasks.append(
                 TaskProposal(
@@ -198,7 +202,8 @@ def baseline_plan(
             area = focus[i % len(focus)]
             minutes = min(15, max(5, budget))
             if area == "cs":
-                subj = subject_keys[i % len(subject_keys)]
+                subj = subject_keys[cs_days % len(subject_keys)]
+                cs_days += 1
                 tasks.append(
                     TaskProposal(
                         kind="interview",

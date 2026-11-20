@@ -6,6 +6,7 @@ import {
 import { api, ApiError } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { INTERVIEW_TYPES, SUBJECTS, type HistoryOut, type Page, type SessionOut } from '../lib/types'
+import { NextUpCard } from './Plan'
 import { Badge, Button, Card, EmptyState, ErrorText, PageHeader, Skeleton, Spinner, StatCard, useTitle, useToast } from '../ui'
 
 export const TYPE_ICON: Record<string, typeof IconCode> = {
@@ -149,6 +150,7 @@ export default function Interviews() {
       <div className="space-y-8">
         <ErrorText error={error} />
         {showOnboarding && hasProfile !== null && <Onboarding hasProfile={hasProfile} />}
+        {hasProfile && <NextUpCard />}
 
         {completed > 0 && (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

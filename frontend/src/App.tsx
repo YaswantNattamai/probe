@@ -1,7 +1,7 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ErrorInfo, type ReactNode } from 'react'
 import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import {
-  IconChart, IconCode, IconList, IconLogOut, IconMenu, IconPlus, IconSettings, IconUser, IconX,
+  IconCalendar, IconChart, IconCode, IconList, IconLogOut, IconMenu, IconPlus, IconSettings, IconUser, IconX,
 } from './icons'
 import { AuthProvider, useAuth } from './lib/auth'
 import { ThemeToggle } from './lib/theme'
@@ -12,6 +12,7 @@ import Interviews from './pages/Interviews'
 import JoinRoom from './pages/JoinRoom'
 import Landing from './pages/Landing'
 import NewInterview from './pages/NewInterview'
+import Plan from './pages/Plan'
 import Profile from './pages/Profile'
 import Report, { SharedReport } from './pages/Report'
 import Rooms from './pages/Rooms'
@@ -22,6 +23,7 @@ import { Avatar, Button, EmptyState, Logo, PageLoader, ToastProvider, useTitle }
 const RoomWorkspace = lazy(() => import('./pages/RoomWorkspace'))
 
 const NAV = [
+  { to: '/plan', label: 'Prep plan', icon: IconCalendar, end: false },
   { to: '/interviews', label: 'Interviews', icon: IconList, end: true },
   { to: '/rooms', label: 'Practice rooms', icon: IconCode, end: false },
   { to: '/history', label: 'Progress', icon: IconChart, end: false },
@@ -207,6 +209,7 @@ export default function App() {
               <Route path="/interviews/new" element={<NewInterview />} />
               <Route path="/interviews/:id" element={<Interview />} />
               <Route path="/interviews/:id/report" element={<Report />} />
+              <Route path="/plan" element={<Plan />} />
               <Route path="/rooms" element={<Rooms />} />
               <Route path="/history" element={<History />} />
               <Route path="/profile" element={<Profile />} />
