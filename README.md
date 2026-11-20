@@ -21,6 +21,7 @@ said, and weak answers are rewritten using only facts you gave.
 | **Measured judge accuracy** | **87%** exact (95.7% actionable) agreement with 46 hand-labelled answers; rubric scores within **±1 in 96%** of cases (MAE 0.42) vs a 37% keyword baseline. Gated in CI. |
 | **No invented feedback** | Evidence quotes must be verbatim substrings of the transcript; rewrites use `[placeholders]` for unknown facts, and a checker withholds any rewrite that invents numbers or technologies (0% shown hallucinations). |
 | **Practice loop** | CS fundamentals rounds (DBMS, OS, networks, DSA, OOP) from a curated question bank — mix by subject, pick exact topics, or type your own — and re-answering any weak answer from the report with a before/after comparison measured the same way as the original. |
+| **Agentic prep coach** | Set an interview date; a tool-using agent (Gemini function calling, hand-written loop) reads your scores and weak answers, builds a day-by-day plan of real interviews and coding rooms, and re-plans after every interview, with changes you approve. Guardrails: typed tools, budgets, a loop breaker, a plan validator it self-corrects against (first drafts valid 20% → 100%), and a rule-based fallback. |
 | **Collaborative coding rooms** | Mock coding rounds with friends: a shared Monaco editor kept in sync by a Yjs CRDT over a Redis-backed WebSocket relay, live named cursors, a shared timer, and a sandboxed Run for Python (Pyodide) and JavaScript. Friends join from a link, no account needed. |
 | **Load-tested** | ~**50 concurrent voice interviews per process** at p95 < 50 ms server processing; 100-session task-leak test; reconnection, backpressure, rate limits and per-user cost caps. |
 
@@ -88,9 +89,10 @@ cd ../frontend && npm install && npm run dev        # terminal 3 -> http://local
 
 ```bash
 cd backend
-pytest -q                                   # 190 tests, fake providers, real Postgres/Redis
+pytest -q                                   # 212 tests, fake providers, real Postgres/Redis
 PROBE_SPEECH_TESTS=1 pytest tests/test_speech.py   # real Whisper/Silero/Piper
 python ../eval/run_eval.py                  # LLM-judge agreement vs labelled answers
+python ../eval/run_agent_eval.py            # coach agent vs rule-based baseline, 10 scenarios
 python ../loadtest/run.py --sessions 10 50 100 --server-pid <pid>   # see docs/PERFORMANCE.md
 ```
 
@@ -110,9 +112,9 @@ app and proxying `/api` and `/ws`, and a compose file for a single host. A step-
 |---|---|
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | components, data flow, where state lives |
 | [PROTOCOL](docs/PROTOCOL.md) | WebSocket protocol v1, audio frame format, failure behaviour |
-| [DECISIONS](docs/DECISIONS.md) | 39 design decisions with trade-offs, and the bugs that shaped them |
+| [DECISIONS](docs/DECISIONS.md) | 40 design decisions with trade-offs, and the bugs that shaped them |
 | [PERFORMANCE](docs/PERFORMANCE.md) | speech benchmarks, latency budget, load tests, dashboards |
-| [EVAL](docs/EVAL.md) | how the LLM judge is evaluated, results and limitations |
+| [EVAL](docs/EVAL.md) | how the LLM judge and the coach agent are evaluated, results and limitations |
 | [DEPLOY_AWS](docs/DEPLOY_AWS.md) | production deployment |
 | [DEPENDENCIES](docs/DEPENDENCIES.md) | pinned versions |
 
