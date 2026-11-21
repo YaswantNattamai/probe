@@ -6,6 +6,10 @@ challenges claims ("you said it handled 500 users — how did you measure that?"
 like a real person. Afterwards you get an evidence-backed report: every score quotes what you actually
 said, and weak answers are rewritten using only facts you gave.
 
+Around the interviewer: an **AI prep coach** (a tool-using agent) turns your interview date and your own
+scores into a day-by-day plan and re-plans after every interview, and **practice rooms** give you and
+friends a shared, real-time code editor for mock coding rounds.
+
 <p align="center">
   <img src="docs/img/live-interview.png" width="49%" alt="Live interview room">
   <img src="docs/img/new-interview.png" width="49%" alt="Starting an interview">
@@ -48,8 +52,13 @@ flowchart LR
   end
   ENG <--> R[(Redis<br/>live state, locks,<br/>pub/sub, limits)]
   ENG --> PG[(PostgreSQL<br/>turns, reports)]
-  W[ARQ worker<br/>resume parsing,<br/>reports] <--> R
+  W[ARQ worker<br/>resume parsing,<br/>reports, coach agent] <--> R
   W --> PG
+  W -->|function calling| LLM
+  subgraph Rooms["Practice rooms"]
+    ED[Monaco + Yjs<br/>in each browser] <--> RR[Room relay<br/>/ws/room]
+  end
+  RR <--> R
 ```
 
 More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the wire protocol in [docs/PROTOCOL.md](docs/PROTOCOL.md).
