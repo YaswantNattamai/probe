@@ -39,6 +39,38 @@ subjects:
         level: 3
         question: How can two transactions deadlock, and how do databases deal with it?
         targets: [circular wait on locks, deadlock detection and victim rollback, lock ordering or timeouts, shared versus exclusive locks]
+      - title: "DBMS: WHERE versus HAVING"
+        level: 1
+        question: "What is the difference between WHERE and HAVING in SQL?"
+        targets: ["WHERE filters rows before grouping", "HAVING filters groups after aggregation", "aggregate functions such as COUNT or SUM", "an example query"]
+      - title: "DBMS: views"
+        level: 1
+        question: "What is a database view, and why would you use one?"
+        targets: ["a stored query that acts as a virtual table", "simplifying complex queries", "restricting access to certain columns or rows", "materialized views store the result"]
+      - title: "DBMS: DELETE, TRUNCATE and DROP"
+        level: 1
+        question: "What is the difference between DELETE, TRUNCATE and DROP?"
+        targets: ["DELETE removes selected rows with a WHERE clause", "TRUNCATE quickly removes all rows", "DROP removes the table structure itself", "logging and rollback differences"]
+      - title: "DBMS: clustered versus non-clustered index"
+        level: 2
+        question: "What is the difference between a clustered and a non-clustered index?"
+        targets: ["clustered index decides the physical order of rows", "only one clustered index per table", "non-clustered index points to the rows", "extra lookup cost of a non-clustered index"]
+      - title: "DBMS: stored procedures and triggers"
+        level: 2
+        question: "What are stored procedures and triggers, and when would you use them?"
+        targets: ["logic stored and run inside the database", "a trigger runs automatically on insert, update or delete", "use cases such as auditing or validation", "drawback of hidden business logic"]
+      - title: "DBMS: speeding up a slow query"
+        level: 2
+        question: "How would you speed up a slow SQL query?"
+        targets: ["reading the query plan with EXPLAIN", "adding the right index", "avoiding full table scans and SELECT *", "rewriting joins or subqueries"]
+      - title: "DBMS: concurrency control"
+        level: 3
+        question: "How does a database let many transactions run at the same time safely?"
+        targets: ["two-phase locking", "multiversion concurrency control (MVCC)", "optimistic versus pessimistic concurrency", "serializability as the goal"]
+      - title: "DBMS: replication and sharding"
+        level: 3
+        question: "What is the difference between replication and sharding?"
+        targets: ["replication copies data for availability and read scaling", "sharding splits data across servers", "choosing a shard key", "consistency and rebalancing trade-offs"]
   os:
     label: Operating systems
     topics:
@@ -74,6 +106,38 @@ subjects:
         level: 3
         question: Why do computers have a memory hierarchy, and how do caches exploit locality?
         targets: [speed versus size trade-off, temporal locality, spatial locality, cache hit and miss]
+      - title: "OS: the kernel"
+        level: 1
+        question: "What does the operating system kernel do, and how is a monolithic kernel different from a microkernel?"
+        targets: ["manages CPU, memory and devices", "runs in privileged kernel mode", "monolithic kernel keeps services in kernel space", "microkernel moves services to user space"]
+      - title: "OS: process states"
+        level: 1
+        question: "What states can a process go through during its lifetime?"
+        targets: ["new, ready, running, waiting and terminated", "transitions between the states", "the scheduler picking a ready process", "process control block"]
+      - title: "OS: interrupts"
+        level: 1
+        question: "What is an interrupt, and how does the CPU handle one?"
+        targets: ["hardware or software signal to the CPU", "saving the current state", "interrupt handler routine", "returning to the interrupted program"]
+      - title: "OS: page replacement"
+        level: 2
+        question: "How does the operating system decide which page to evict from memory?"
+        targets: ["FIFO", "least recently used (LRU)", "optimal algorithm as a benchmark", "Belady's anomaly"]
+      - title: "OS: race conditions and critical sections"
+        level: 2
+        question: "What is a race condition, and how do you prevent one?"
+        targets: ["shared data accessed concurrently", "critical section", "mutual exclusion with locks", "an example such as a shared counter"]
+      - title: "OS: inter-process communication"
+        level: 2
+        question: "How can two processes communicate with each other?"
+        targets: ["pipes", "shared memory", "message queues or sockets", "speed versus synchronisation trade-off"]
+      - title: "OS: paging versus segmentation"
+        level: 3
+        question: "What is the difference between paging and segmentation?"
+        targets: ["fixed-size pages versus variable-size segments", "internal versus external fragmentation", "address translation for each", "segmentation combined with paging"]
+      - title: "OS: producer-consumer problem"
+        level: 3
+        question: "How would you solve the producer-consumer problem?"
+        targets: ["bounded shared buffer", "semaphores counting empty and full slots", "mutex around the buffer", "avoiding busy waiting and deadlock"]
   networks:
     label: Computer networks
     topics:
@@ -109,6 +173,38 @@ subjects:
         level: 3
         question: What is a subnet mask, and why do we use subnetting?
         targets: [network and host portions, CIDR notation, smaller broadcast domains, efficient address use]
+      - title: "Networks: IP versus MAC address"
+        level: 1
+        question: "What is the difference between an IP address and a MAC address?"
+        targets: ["logical versus physical address", "IP changes with the network while MAC belongs to the interface", "ARP maps an IP address to a MAC address", "the layer each one belongs to"]
+      - title: "Networks: HTTP methods and status codes"
+        level: 1
+        question: "What are the common HTTP methods and status codes?"
+        targets: ["GET, POST, PUT and DELETE", "idempotent methods", "status code classes 2xx, 3xx, 4xx and 5xx", "examples such as 404 or 500"]
+      - title: "Networks: hubs, switches and routers"
+        level: 1
+        question: "What is the difference between a hub, a switch and a router?"
+        targets: ["hub repeats data to every port", "switch forwards frames by MAC address", "router forwards packets between networks by IP address", "the layer each device works at"]
+      - title: "Networks: NAT"
+        level: 2
+        question: "What is NAT, and why is it used?"
+        targets: ["private versus public IP addresses", "translation table with port numbers", "conserving IPv4 addresses", "difficulty with incoming connections"]
+      - title: "Networks: HTTP versions"
+        level: 2
+        question: "How did HTTP change from version 1.1 to HTTP/2 and HTTP/3?"
+        targets: ["persistent connections in HTTP/1.1", "multiplexed streams in HTTP/2", "head-of-line blocking", "HTTP/3 runs over QUIC on UDP"]
+      - title: "Networks: WebSockets"
+        level: 2
+        question: "How are WebSockets different from normal HTTP requests?"
+        targets: ["persistent two-way connection", "upgrade handshake that starts as HTTP", "server can push without polling", "use cases such as chat or live updates"]
+      - title: "Networks: load balancing"
+        level: 3
+        question: "How does a load balancer work?"
+        targets: ["distributing requests across servers", "layer 4 versus layer 7 balancing", "algorithms such as round robin or least connections", "health checks"]
+      - title: "Networks: TLS handshake"
+        level: 3
+        question: "What happens during a TLS handshake?"
+        targets: ["certificate verification by a certificate authority", "key exchange using asymmetric cryptography", "deriving a shared symmetric session key", "why data is encrypted symmetrically"]
   dsa:
     label: Data structures and algorithms
     topics:
@@ -144,6 +240,38 @@ subjects:
         level: 3
         question: What is dynamic programming, and how do you recognise a problem that needs it?
         targets: [overlapping subproblems, optimal substructure, memoization versus tabulation, an example problem]
+      - title: "DSA: recursion"
+        level: 1
+        question: "What is recursion, and what can go wrong with it?"
+        targets: ["base case", "recursive case that moves toward the base case", "the call stack", "stack overflow"]
+      - title: "DSA: linear versus binary search"
+        level: 1
+        question: "When can you use binary search instead of linear search?"
+        targets: ["binary search needs sorted data", "O(n) versus O(log n)", "halving the search range each step", "when linear search is good enough"]
+      - title: "DSA: space complexity"
+        level: 1
+        question: "What is space complexity, and how do you work it out?"
+        targets: ["extra memory as the input grows", "auxiliary space versus input space", "the recursion stack counts", "time versus space trade-off"]
+      - title: "DSA: heaps and priority queues"
+        level: 2
+        question: "How does a heap work, and where would you use a priority queue?"
+        targets: ["complete binary tree", "heap ordering property", "O(log n) insert and remove", "uses such as top-k or scheduling"]
+      - title: "DSA: tries"
+        level: 2
+        question: "What is a trie, and when is it better than a hash table?"
+        targets: ["tree of characters sharing prefixes", "lookup time depends on word length", "prefix search or autocomplete", "memory cost"]
+      - title: "DSA: two pointers and sliding window"
+        level: 2
+        question: "How do the two-pointer and sliding-window techniques work?"
+        targets: ["two indices moving through the array", "expanding and shrinking a window", "reducing O(n^2) to O(n)", "an example problem"]
+      - title: "DSA: shortest paths"
+        level: 3
+        question: "How does Dijkstra's algorithm find shortest paths, and when does it fail?"
+        targets: ["greedily picking the closest unvisited node", "priority queue", "fails with negative edge weights", "Bellman-Ford as an alternative"]
+      - title: "DSA: greedy algorithms"
+        level: 3
+        question: "When does a greedy algorithm give the correct answer?"
+        targets: ["locally best choice at each step", "greedy choice property", "a counterexample where greedy fails", "comparison with dynamic programming"]
   oop:
     label: Object-oriented programming
     topics:
@@ -179,3 +307,35 @@ subjects:
         level: 2
         question: Why do we make fields private and expose methods instead?
         targets: [hiding internal state, enforcing invariants, freedom to change the implementation, an example]
+      - title: "OOP: class versus object"
+        level: 1
+        question: "What is the difference between a class and an object?"
+        targets: ["class as a blueprint", "object as an instance of a class", "state and behaviour", "memory allocated per object"]
+      - title: "OOP: access modifiers"
+        level: 1
+        question: "What are access modifiers, and why do they matter?"
+        targets: ["public", "private", "protected", "default or package-level access"]
+      - title: "OOP: static members"
+        level: 1
+        question: "What does the static keyword mean for a field or method?"
+        targets: ["belongs to the class, not an instance", "shared by all objects", "used without creating an object", "cannot use instance fields directly"]
+      - title: "OOP: types of inheritance"
+        level: 2
+        question: "What types of inheritance are there, and what problems can they cause?"
+        targets: ["single and multilevel inheritance", "hierarchical inheritance", "multiple inheritance", "the diamond problem"]
+      - title: "OOP: shallow versus deep copy"
+        level: 2
+        question: "What is the difference between a shallow copy and a deep copy?"
+        targets: ["copying references versus copying nested objects", "bugs from shared mutable state", "how to implement a deep copy", "an example"]
+      - title: "OOP: exception handling"
+        level: 2
+        question: "How does exception handling work, and what are good practices?"
+        targets: ["try, catch and finally", "checked versus unchecked exceptions", "custom exceptions", "cleaning up resources"]
+      - title: "OOP: coupling and cohesion"
+        level: 3
+        question: "What do coupling and cohesion mean, and why do they matter?"
+        targets: ["low coupling between classes", "high cohesion within a class", "effect on testing and making changes", "an example of improving a design"]
+      - title: "OOP: dependency injection"
+        level: 3
+        question: "What is dependency injection, and why is it useful?"
+        targets: ["passing dependencies in instead of creating them inside", "easier testing with mocks or fakes", "constructor injection", "link to the dependency inversion principle"]
