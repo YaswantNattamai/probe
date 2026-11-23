@@ -1,4 +1,4 @@
-"""WebSocket relay for collaborative practice rooms (D39).
+"""WebSocket relay for collaborative practice rooms.
 
 One connection = three tasks:
   receive_loop  client -> Redis   (store document updates, publish updates and presence)

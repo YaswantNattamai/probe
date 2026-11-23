@@ -1,4 +1,4 @@
-"""The coach's tools (D40). Read tools return evidence; propose_plan is the only way the agent
+"""The coach's tools. Read tools return evidence; propose_plan is the only way the agent
 changes anything, and it only creates a proposal that code validates (and, for updates, the
 user approves). Starting interviews or rooms is always the user's click, never the agent's."""
 

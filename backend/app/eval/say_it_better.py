@@ -4,7 +4,7 @@ Pipeline: pick the weakest answers -> LLM rewrite (unknowns become [placeholders
 `unsupported_claims()` flags any number or named entity that is in neither the original
 answer nor the profile -> one retry with the flags fed back -> if still flagged, the
 rewrite is withheld (only "what was missing" is shown). Flags are stored so the
-hallucination rate can be tracked (docs/EVAL.md).
+hallucination rate can be tracked.
 """
 
 import re
@@ -63,7 +63,7 @@ def unsupported_claims(
     """Numbers and named entities in `rewrite` that appear in none of `sources`.
 
     numbers_only: for concept answers (fundamentals) a better answer SHOULD add correct
-    terminology the candidate didn't use, so only invented numbers are flagged (D35)."""
+    terminology the candidate didn't use, so only invented numbers are flagged."""
     text = _PLACEHOLDER_RE.sub(" ", rewrite)
     source = " ".join(sources)
     source_lower = source.lower()

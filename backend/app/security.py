@@ -6,7 +6,7 @@ of one kind can never be used as another:
   refresh - long-lived, only accepted by POST /auth/refresh (httpOnly cookie, narrow path)
   ws      - ~60 s, single purpose: open the WebSocket for one specific session
   room    - a few hours, one practice room only; also issued to guests (no account), so the
-            subject is a random guest id and the token carries the display name (D39)
+            subject is a random guest id and the token carries the display name
 """
 
 import time

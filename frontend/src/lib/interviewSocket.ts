@@ -1,4 +1,4 @@
-// Client side of docs/PROTOCOL.md (v1).
+// Client side of the interview WebSocket protocol (v1, backend/app/ws/protocol.py).
 // - Gets a fresh 60 s WebSocket token for every (re)connect.
 // - Heartbeat: sends ping every 15 s.
 // - Reconnects with backoff for up to 60 s after an unexpected drop.

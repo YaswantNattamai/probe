@@ -1,4 +1,4 @@
-"""Prep plans: running the coach agent and connecting its plan to the rest of Probe (D40).
+"""Prep plans: running the coach agent and connecting its plan to the rest of Probe.
 
 Event-driven loop: a finished interview report triggers a re-plan run in the background; the
 result is a proposal the user accepts or dismisses (human in the loop). Plan creation falls

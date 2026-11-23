@@ -1,4 +1,4 @@
-"""The agent eval harness grades plans correctly (eval/run_agent_eval.py, D40)."""
+"""The agent eval harness grades plans correctly (eval/run_agent_eval.py)."""
 
 import importlib.util
 import sys

@@ -2,7 +2,7 @@
 
 Fundamentals questions don't depend on the resume, so they come from a curated bank instead of
 the LLM: the interview starts instantly, costs no tokens, and the probe targets the judge
-checks against are known to be correct. The LLM still phrases follow-ups live (D35).
+checks against are known to be correct. The LLM still phrases follow-ups live.
 """
 
 import random
@@ -104,7 +104,7 @@ _TECH_TOKEN = re.compile(r"\b(?:[A-Z]{2,}[\w-]*|[A-Za-z]+-[A-Za-z0-9+]+|\d[A-Z]{
 
 def concept_terms(plan: InterviewPlan) -> list[str]:
     """Words a speech recogniser should expect for the plan's fundamentals questions, e.g.
-    'mutex and semaphore', 'SYN-ACK', 'B-tree', '3NF' (D35)."""
+    'mutex and semaphore', 'SYN-ACK', 'B-tree', '3NF'."""
     terms: list[str] = []
     for t in plan.topics:
         if t.kind != "fundamentals":

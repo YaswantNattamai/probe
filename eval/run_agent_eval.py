@@ -1,4 +1,4 @@
-"""Evaluate the prep coach agent against scenarios with known weaknesses (D40).
+"""Evaluate the prep coach agent against scenarios with known weaknesses.
 
 The agent runs with the exact production tools and prompts, but over fixture data
 (eval/agent_scenarios.yaml) instead of the database. Each plan is graded on:

@@ -36,7 +36,7 @@ EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=3s --start-period=30s --retries=3 \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"
 # One process per container: scale by adding containers (~50 voice sessions each,
-# docs/PERFORMANCE.md). Behind a load balancer, trust its X-Forwarded-* headers.
+# measured in load tests). Behind a load balancer, trust its X-Forwarded-* headers.
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", \
      "--proxy-headers", "--forwarded-allow-ips", "*", "--ws-max-size", "65536", \
      "--timeout-graceful-shutdown", "30"]

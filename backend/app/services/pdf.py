@@ -6,7 +6,7 @@ interleaved line by line in plain reading order. Instead we read text *blocks* a
      (name header, section headings across the page),
   2. between separators, emit the left column top-to-bottom, then the right column.
 
-Limitations (documented in DECISIONS.md D5): scanned/image-only PDFs have no text layer
+Limitations: scanned/image-only PDFs have no text layer
 (no OCR); three or more columns and text inside tables or graphics may come out in the
 wrong order.
 """

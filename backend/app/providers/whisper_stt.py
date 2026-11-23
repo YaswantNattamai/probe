@@ -2,7 +2,7 @@
 
 Whisper transcribes complete clips, not streams. Streaming is approximated:
   - two models: finals and commits use the accurate model with the candidate's vocabulary
-    (resume terms); captions use the fastest model (distil models ignore prompts, D25),
+    (resume terms); captions use the fastest model (distil models ignore prompts),
   - partials: every PARTIAL_EVERY_S of new audio, re-transcribe the *uncommitted tail* of the
     current utterance in a background task (skipped while one is still running, so stale
     partials are dropped instead of queuing up),

@@ -192,7 +192,7 @@ class InterviewConnection:
                     log.error("ws task failed", exc_info=t.exception())
         finally:
             # The server may cancel this handler when the client disconnects. Cleanup runs as
-            # its own task, shielded, so a cancellation can't skip the auto-pause (D19).
+            # its own task, shielded, so a cancellation can't skip the auto-pause.
             cleanup = asyncio.create_task(self._shutdown())
             _BACKGROUND.add(cleanup)  # strong ref: the loop only keeps weak refs to tasks
             cleanup.add_done_callback(_BACKGROUND.discard)
@@ -436,7 +436,7 @@ class InterviewConnection:
         line = await self._deliver(state, utt, a.timing)
         if utt.candidate_turn_id is not None:
             # Telemetry must survive the client disconnecting right after the reply (a load
-            # test lost a third of its records this way), so it runs shielded (as in D19).
+            # test lost a third of its records this way), so it runs shielded.
             rec = asyncio.create_task(record_latency(SessionLocal, utt.candidate_turn_id, a.timing))
             _BACKGROUND.add(rec)
             rec.add_done_callback(_BACKGROUND.discard)

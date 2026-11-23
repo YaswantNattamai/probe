@@ -1,4 +1,4 @@
-"""Practice: re-answer a weak question from the report and compare before/after (D36)."""
+"""Practice: re-answer a weak question from the report and compare before/after."""
 
 import pytest
 from httpx import AsyncClient

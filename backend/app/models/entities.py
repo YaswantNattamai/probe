@@ -171,7 +171,7 @@ class CollabRoom(IdMixin, TimestampMixin, Base):
     """A shared code editor that friends join by invite link to run a mock coding round.
 
     While active, edits live in Redis (an append-only log of Yjs updates, relayed by pub/sub).
-    When the room ends, the log is archived here so the owner can review the final code (D39).
+    When the room ends, the log is archived here so the owner can review the final code.
     """
 
     __tablename__ = "collab_rooms"
@@ -188,7 +188,7 @@ class CollabRoom(IdMixin, TimestampMixin, Base):
 
 
 class PrepPlan(IdMixin, TimestampMixin, Base):
-    """A goal ("Amazon SDE interview on 5 Dec") and the coach agent's day-by-day plan (D40)."""
+    """A goal ("Amazon SDE interview on 5 Dec") and the coach agent's day-by-day plan."""
 
     __tablename__ = "prep_plans"
     user_id: Mapped[uuid.UUID] = mapped_column(user_fk(), index=True, nullable=False)

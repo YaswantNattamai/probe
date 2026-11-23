@@ -292,7 +292,7 @@ async def test_transient_ai_outage_requeues_the_report_instead_of_failing(
     user_client: AsyncClient, live_server: LiveServer, fake_llm: FakeLLM
 ) -> None:
     """Gemini's free tier returns 503 'overloaded' for minutes at a time; a few seconds of
-    in-call retries are not enough, so the job re-queues itself (D34)."""
+    in-call retries are not enough, so the job re-queues itself."""
     sid, _ = await finished_interview(user_client, live_server)
     fake_llm.queue(TopicJudgement, ProviderError("gemini", "503 overloaded", retryable=True))
     await run_jobs()

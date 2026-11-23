@@ -1,4 +1,4 @@
-"""WebSocket protocol v1 (documented in docs/PROTOCOL.md).
+"""WebSocket protocol v1.
 
 Every inbound JSON message is validated against these models; anything else is rejected
 with a recoverable `error` event. Outbound messages are built by the `out_*` helpers so the

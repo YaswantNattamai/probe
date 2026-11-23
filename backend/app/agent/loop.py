@@ -1,4 +1,4 @@
-"""A small, explicit agent loop: plan -> act (call tools) -> observe -> repeat (D40).
+"""A small, explicit agent loop: plan -> act (call tools) -> observe -> repeat.
 
 Built by hand rather than with an agent framework so every rule is visible and testable:
   - Tools are typed: arguments are validated with Pydantic before a tool runs. A validation

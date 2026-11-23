@@ -1,7 +1,7 @@
 # Pinned runtime dependencies for production images (Linux, Python 3.13). Installed with
 # `pip install --no-deps -r requirements.lock`, so PyMuPDF comes WITHOUT its optional ~250 MB
 # layout-ML stack (onnxruntime, networkx, pymupdf4llm), which this app does not use.
-# Regenerate after changing pyproject.toml dependencies: see docs/DEPLOY_AWS.md ("Updating dependencies").
+# Regenerate after changing pyproject.toml dependencies.
 
 alembic==1.20.1
 annotated-doc==0.0.7

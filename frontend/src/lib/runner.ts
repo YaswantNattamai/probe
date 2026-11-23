@@ -1,4 +1,4 @@
-// Runs room code in the browser, isolated from the app (DECISIONS D39).
+// Runs room code in the browser, isolated from the app.
 //
 // Anyone in a room can edit the code, and whoever clicks Run executes it. So the code must not
 // run with the app's privileges: inside the app's origin it could call /api with the viewer's

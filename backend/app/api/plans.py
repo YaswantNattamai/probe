@@ -1,4 +1,4 @@
-"""Prep plans API: set a goal, watch the coach work, act on the plan, chat with the coach (D40)."""
+"""Prep plans API: set a goal, watch the coach work, act on the plan, chat with the coach."""
 
 import uuid
 from datetime import date, datetime, timedelta

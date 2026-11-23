@@ -48,7 +48,7 @@
   "avg_tokens": 11341.2,
   "actions_without_approval": 0,
   "first_draft_valid_rate": 0.2,
-  "note": "Baseline recomputed with the fixed rule-based planner (D40)."
+  "note": "Baseline recomputed with the fixed rule-based planner."
  },
  "results": [
   {

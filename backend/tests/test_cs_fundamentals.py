@@ -1,4 +1,4 @@
-"""CS fundamentals: curated question bank, subject picker, and concept-aware scoring (D35)."""
+"""CS fundamentals: curated question bank, subject picker, and concept-aware scoring."""
 
 import random
 
@@ -142,7 +142,7 @@ def test_speech_vocabulary_includes_concept_terms_of_the_planned_questions() -> 
     assert "TCP three-way handshake" in terms and "SYN-ACK" in terms
 
 
-# --- Choosing exact topics and typing your own (D38) -------------------------------------------
+# --- Choosing exact topics and typing your own -------------------------------------------
 
 
 async def test_catalogue_lists_every_subject_and_capacity(user_client: AsyncClient) -> None:

@@ -22,7 +22,7 @@ log = logging.getLogger(__name__)
 
 
 # A free-tier AI service can be overloaded (503) for a minute or two. Background jobs have no
-# latency budget, so they re-queue with a growing delay before giving up (D34).
+# latency budget, so they re-queue with a growing delay before giving up.
 JOB_MAX_TRIES = 4
 
 

@@ -1,7 +1,6 @@
 // Two-way binding between a Yjs Y.Text and a Monaco text model, with remote cursors.
 //
-// Adapted from y-monaco 0.1.6 (MIT License, Copyright (c) 2019 Kevin Jahns), with three changes
-// (DECISIONS D39):
+// Adapted from y-monaco 0.1.6 (MIT License, Copyright (c) 2019 Kevin Jahns), with three changes:
 //  1. A collapsed cursor is anchored to the character on its LEFT (assoc -1). The original
 //     anchors to the right, so when two people type at the same spot at the same time, a
 //     remote insert pushed your cursor past their text and the two inputs interleaved letter

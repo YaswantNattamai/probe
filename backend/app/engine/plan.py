@@ -150,7 +150,7 @@ async def build_plan(
 ) -> InterviewPlan:
     """CS fundamentals come from the curated bank (no LLM call). A mixed round keeps the LLM's
     resume-based topics and swaps its fundamentals topics for bank questions on the chosen
-    subjects, so the subject picker is always respected (D35)."""
+    subjects, so the subject picker is always respected."""
     subjects = subjects or []
     recent = recently_asked or set()
     if interview_type == "cs_fundamentals":

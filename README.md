@@ -61,8 +61,6 @@ flowchart LR
   RR <--> R
 ```
 
-More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the wire protocol in [docs/PROTOCOL.md](docs/PROTOCOL.md).
-
 ## How an interview works
 
 1. **Resume → profile.** PDF text is extracted column-aware (PyMuPDF), then an LLM structures it into a profile you review and edit.
@@ -102,8 +100,7 @@ pytest -q                                   # 212 tests, fake providers, real Po
 PROBE_SPEECH_TESTS=1 pytest tests/test_speech.py   # real Whisper/Silero/Piper
 python ../eval/run_eval.py                  # LLM-judge agreement vs labelled answers
 python ../eval/run_agent_eval.py            # coach agent vs rule-based baseline, 10 scenarios
-python ../loadtest/run.py --sessions 10 50 100 --server-pid <pid>   # see docs/PERFORMANCE.md
-```
+python ../loadtest/run.py --sessions 10 50 100 --server-pid <pid>```
 
 End-to-end tests run a real uvicorn server inside the test event loop and drive real WebSockets,
 including spoken answers (synthetic audio), barge-in, reconnection, connection takeover,
@@ -112,20 +109,8 @@ backpressure, LLM/STT/TTS failures and a 100-session task-leak check.
 ## Deploy
 
 Production images (`deploy/`): one API/worker image (optional CPU speech), an nginx image serving the
-app and proxying `/api` and `/ws`, and a compose file for a single host. A step-by-step guide covers AWS
-(EC2 + ALB with TLS/WSS, S3, or ECS Fargate + RDS + ElastiCache): [docs/DEPLOY_AWS.md](docs/DEPLOY_AWS.md).
-
-## Documentation
-
-| | |
-|---|---|
-| [ARCHITECTURE](docs/ARCHITECTURE.md) | components, data flow, where state lives |
-| [PROTOCOL](docs/PROTOCOL.md) | WebSocket protocol v1, audio frame format, failure behaviour |
-| [DECISIONS](docs/DECISIONS.md) | 40 design decisions with trade-offs, and the bugs that shaped them |
-| [PERFORMANCE](docs/PERFORMANCE.md) | speech benchmarks, latency budget, load tests, dashboards |
-| [EVAL](docs/EVAL.md) | how the LLM judge and the coach agent are evaluated, results and limitations |
-| [DEPLOY_AWS](docs/DEPLOY_AWS.md) | production deployment |
-| [DEPENDENCIES](docs/DEPENDENCIES.md) | pinned versions |
+app and proxying `/api` and `/ws`, and a compose file for a single host (e.g. one EC2 instance behind a
+load balancer with TLS/WSS; uploads can go to S3).
 
 ## Stack
 
@@ -138,6 +123,6 @@ Tailwind (own design system, light/dark themes, accessible primitives) · Monaco
 - On the free Gemini tier, LLM latency varies a lot (0.8 s to 9 s+ to first token at peak) and the rate
   limit is 15 requests/minute. The interviewer falls back to a template question after 4 s rather than
   leaving silence, but a paid or provisioned LLM is needed for consistently fast turns.
-- The evaluation set has a single labeller and synthetic answers ([docs/EVAL.md](docs/EVAL.md)).
+- The evaluation set has a single labeller and synthetic answers.
 - Self-hosted Whisper on one GPU serialises transcriptions; large deployments need more GPUs or a
   hosted speech-to-text API (one new provider class).

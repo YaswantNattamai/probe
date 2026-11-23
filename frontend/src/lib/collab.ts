@@ -1,4 +1,4 @@
-// Real-time sync for practice rooms (server side: backend/app/ws/rooms.py, DECISIONS D39).
+// Real-time sync for practice rooms (server side: backend/app/ws/rooms.py).
 //
 // The document is a Yjs CRDT: every local change produces a small binary update that can be
 // applied by every other client in any order, any number of times, with the same result. The

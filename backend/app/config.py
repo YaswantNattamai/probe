@@ -22,10 +22,10 @@ class Settings(BaseSettings):
     cookie_secure: bool | None = None
     # Public URL prefix the browser uses to reach this API. Both the Vite dev server and the
     # production nginx proxy serve it under /api. Cookie paths must use the PUBLIC path, or the
-    # browser won't send the refresh cookie (D33). Empty when clients call the API directly.
+    # browser won't send the refresh cookie. Empty when clients call the API directly.
     public_path_prefix: str = "/api"
     # Background jobs re-queue themselves on a transient AI outage (e.g. Gemini 503 overload)
-    # instead of failing after a few seconds of retries (D34). Delay grows per attempt.
+    # instead of failing after a few seconds of retries. Delay grows per attempt.
     job_retry_delay_s: float = 30.0
     access_token_ttl_s: int = 15 * 60
     refresh_token_ttl_s: int = 7 * 24 * 3600
@@ -33,7 +33,7 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+asyncpg://probe:probe@localhost:5433/probe"
     redis_url: str = "redis://localhost:6379/0"
-    # Each voice turn does several short DB writes; sized from load tests (docs/PERFORMANCE.md).
+    # Each voice turn does several short DB writes; sized from load tests.
     db_pool_size: int = 20
     db_max_overflow: int = 20
 
@@ -43,12 +43,12 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     llm_model: str = ""
     # Gemini 3 models "think" before answering. Higher levels add seconds of latency, which a
-    # real-time interviewer cannot afford. See docs/DECISIONS.md (D13).
+    # real-time interviewer cannot afford.
     llm_thinking_level: Literal["minimal", "low", "medium", "high"] = "minimal"
 
-    # Local speech (DECISIONS D20). "auto" uses the GPU when CUDA is available, else CPU.
+    # Local speech. "auto" uses the GPU when CUDA is available, else CPU.
     # Finals use the model that follows vocabulary hints (resume terms); live captions use the
-    # fastest one (DECISIONS D25).
+    # fastest one.
     stt_model: str = "small.en"
     stt_partial_model: str = "distil-small.en"
     stt_cpu_model: str = "base.en"
@@ -59,7 +59,7 @@ class Settings(BaseSettings):
     # Abuse and cost control (app/services/limits.py)
     sessions_per_hour: int = 10
     practice_per_hour: int = 30
-    # Collaborative practice rooms (D39).
+    # Collaborative practice rooms.
     rooms_per_hour: int = 20
     room_joins_per_10_min: int = 30  # per client IP: guests have no account to limit
     room_token_ttl_s: int = 4 * 3600

@@ -77,7 +77,7 @@ class InterviewPlan(BaseModel):
 
 
 class CustomTopicDraft(BaseModel):
-    """A candidate-requested fundamentals topic turned into a question (D38)."""
+    """A candidate-requested fundamentals topic turned into a question."""
 
     in_scope: bool = Field(
         description="True only if the text names a computer science or software engineering "

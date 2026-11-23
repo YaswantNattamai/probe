@@ -3,7 +3,7 @@
 // Capture: getUserMedia (echo cancellation ON, so the interviewer's voice coming out of the
 // speakers is removed from the mic) -> AudioWorklet -> 20 ms PCM16 frames at 16 kHz.
 //
-// Playback: server frames = 24-byte header (see docs/PROTOCOL.md) + PCM16 at the rate given
+// Playback: server frames = 24-byte header (see backend/app/ws/protocol.py) + PCM16 at the rate given
 // in interviewer.speaking.start. Each frame becomes an AudioBuffer scheduled back to back;
 // the first one starts JITTER_S late to absorb network jitter. When the last scheduled
 // buffer of a finished utterance ends, `onFinished(utteranceId)` fires so the client can

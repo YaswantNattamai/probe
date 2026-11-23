@@ -1,4 +1,4 @@
-"""Checking, storing and falling back for prep plans (D40).
+"""Checking, storing and falling back for prep plans.
 
 check_proposal: the deterministic guard between the model and the database. The agent's
 plan is only accepted if every date, time budget, topic and reference is real; otherwise the

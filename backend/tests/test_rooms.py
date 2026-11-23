@@ -1,4 +1,4 @@
-"""Collaborative practice rooms: invites, guest join, real-time relay, archive on end (D39)."""
+"""Collaborative practice rooms: invites, guest join, real-time relay, archive on end."""
 
 import asyncio
 import json

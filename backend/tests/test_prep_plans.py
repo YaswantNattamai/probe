@@ -1,4 +1,4 @@
-"""Prep plans end to end: goal -> coach agent -> plan -> real interviews -> re-plan (D40)."""
+"""Prep plans end to end: goal -> coach agent -> plan -> real interviews -> re-plan."""
 
 from datetime import date, timedelta
 from typing import Any

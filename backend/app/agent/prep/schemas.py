@@ -1,4 +1,4 @@
-"""Prep plan shapes: the goal, what the coach agent proposes, and what is stored (D40)."""
+"""Prep plan shapes: the goal, what the coach agent proposes, and what is stored."""
 
 from datetime import date
 from typing import Annotated, Literal

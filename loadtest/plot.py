@@ -1,4 +1,4 @@
-"""Turn loadtest/results/*.json into the graphs used in docs/PERFORMANCE.md."""
+"""Turn loadtest/results/*.json into latency and CPU graphs."""
 
 import json
 from pathlib import Path

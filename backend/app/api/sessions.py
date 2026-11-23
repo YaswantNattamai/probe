@@ -52,7 +52,7 @@ class SessionCreate(BaseModel):
     # CS fundamentals / mixed only: which subjects to ask about. Empty = all of them.
     subjects: list[Subject] = Field(default_factory=list, max_length=5)
     # Exact bank topics to ask about (titles from GET /sessions/cs-topics), and topics the
-    # candidate typed. Either replaces random selection from the subjects (D38).
+    # candidate typed. Either replaces random selection from the subjects.
     topics: list[str] = Field(default_factory=list, max_length=12)
     custom_topics: list[CustomTopic] = Field(default_factory=list, max_length=5)
 

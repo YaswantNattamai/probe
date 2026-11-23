@@ -1,4 +1,4 @@
-# Production stack on a single host (e.g. one EC2 instance). See docs/DEPLOY_AWS.md.
+# Production stack on a single host (e.g. one EC2 instance).
 #
 #   cp deploy/.env.prod.example deploy/.env.prod   # fill in secrets
 #   docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod \

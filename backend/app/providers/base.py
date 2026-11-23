@@ -39,7 +39,7 @@ class ProviderError(Exception):
         self.retry_after_s = retry_after_s  # server-suggested wait (e.g. 429 rate limiting)
 
 
-# --- Tool calling (the agent loop, D40) ------------------------------------------------------
+# --- Tool calling (the agent loop) -----------------------------------------------------------
 
 
 @dataclass(frozen=True)

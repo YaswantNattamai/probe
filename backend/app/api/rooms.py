@@ -1,4 +1,4 @@
-"""Collaborative practice rooms: create, invite, join (guests too), end, review (D39)."""
+"""Collaborative practice rooms: create, invite, join (guests too), end, review."""
 
 import secrets
 import uuid

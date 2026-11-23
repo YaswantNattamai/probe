@@ -1,4 +1,4 @@
-"""The agent loop's rules, each checked with a scripted model (D40)."""
+"""The agent loop's rules, each checked with a scripted model."""
 
 from typing import Any
 

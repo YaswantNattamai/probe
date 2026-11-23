@@ -1,4 +1,4 @@
-# Scenarios for evaluating the prep coach agent (eval/run_agent_eval.py, DECISIONS D40).
+# Scenarios for evaluating the prep coach agent (eval/run_agent_eval.py).
 # Each describes a candidate's history and goal, and what a good plan must do.
 #
 # reports: oldest first. topics use bank-style titles ("OS: deadlock") so CS subjects are known.

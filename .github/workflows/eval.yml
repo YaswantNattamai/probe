@@ -1,7 +1,7 @@
 name: LLM judge eval
 
 # Gates prompt, rubric and model changes on agreement with the hand-labelled answers
-# (docs/EVAL.md). Runs only when those change, or manually, because a full run uses
+# Runs only when those change, or manually, because a full run uses
 # ~13 minutes of rate-limited LLM quota. Needs the GEMINI_API_KEY repository secret.
 on:
   workflow_dispatch:

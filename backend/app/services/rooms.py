@@ -1,4 +1,4 @@
-"""Collaborative practice rooms: storage and fan-out for a shared Yjs document (D39).
+"""Collaborative practice rooms: storage and fan-out for a shared Yjs document.
 
 The server never interprets the document. Clients edit a Yjs CRDT; every change is a small
 binary "update" that can be applied in any order and any number of times with the same

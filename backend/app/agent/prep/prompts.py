@@ -1,4 +1,4 @@
-"""Prompts for the prep coach agent (D40)."""
+"""Prompts for the prep coach agent."""
 
 import json
 from typing import Any

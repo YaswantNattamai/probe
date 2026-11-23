@@ -1,4 +1,4 @@
-"""Practice: re-answer a question from the report and compare against the original (D36).
+"""Practice: re-answer a question from the report and compare against the original.
 
 The new answer goes through the same evidence-checked assessment as a live answer, against
 the same topic and probe targets, so "before" and "after" are measured the same way. The

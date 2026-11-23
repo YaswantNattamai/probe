@@ -9,7 +9,7 @@ While the interviewer is speaking (from speaking.start until the client reports
 playback.finished, or a safety deadline), sustained candidate speech is a **barge-in**: the
 gateway cancels/flushes the interviewer's utterance and the new speech becomes a normal turn.
 Short noises never qualify (min 250 ms of speech), and the browser's echo cancellation keeps
-the interviewer's own voice out of the mic (DECISIONS D22, D27).
+the interviewer's own voice out of the mic.
 """
 
 import asyncio

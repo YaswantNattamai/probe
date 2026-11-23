@@ -36,7 +36,7 @@ def get_llm() -> LLMProvider:
 @lru_cache
 def get_live_llm() -> LLMProvider:
     """Inside a live interview a reply is useless after ~10 s: retry once, then the session
-    pauses with a clear message (spec 6.6). Worst case ~13 s instead of ~60 s (D26)."""
+    pauses with a clear message. Worst case ~13 s instead of ~60 s."""
     s = get_settings()
     if s.llm_provider != "gemini":
         return get_llm()  # tests share one fake so they can script it
