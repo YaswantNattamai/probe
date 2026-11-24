@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import SessionLocal
 from app.eval.delivery import TurnText, compute_delivery
+from app.eval.model_answers import ConceptQuestion, model_answers, without_answers
 from app.eval.rubric import DIMENSIONS, load_rubric
 from app.eval.say_it_better import AnswerForRewrite, say_it_better
 from app.eval.scoring import score_topic
@@ -142,6 +143,7 @@ async def _build(db: AsyncSession, report: Report) -> None:
 
     by_topic: dict[int, list[tuple[str, str]]] = defaultdict(list)
     rewrites: list[AnswerForRewrite] = []
+    covered: dict[int, set[str]] = defaultdict(set)
     last_question = ""
     for t in turns:
         speaker = "Candidate" if t.speaker == "candidate" else "Interviewer"
@@ -154,6 +156,9 @@ async def _build(db: AsyncSession, report: Report) -> None:
                 if t.topic_index is not None and t.topic_index < len(plan.topics)
                 else None
             )
+            covered[t.topic_index or 0] |= {
+                p.lower() for p in assessments[t.id].covered_probe_targets
+            }
             rewrites.append(
                 AnswerForRewrite(
                     t.idx,
@@ -178,6 +183,22 @@ async def _build(db: AsyncSession, report: Report) -> None:
                 TopicReport(topic_index=idx, title=topic.title, kind=topic.kind, scores=scores)
             )
         better = await say_it_better(llm, rewrites, profile)
+        concepts = [
+            ConceptQuestion(
+                idx,
+                plan.topics[idx].title,
+                plan.topics[idx].opening_question,
+                list(plan.topics[idx].probe_targets),
+                covered[idx],
+            )
+            for idx in sorted(by_topic)
+            if idx < len(plan.topics) and plan.topics[idx].kind == "fundamentals"
+        ]
+        try:
+            answers = await model_answers(llm, concepts)
+        except Exception:  # noqa: BLE001 - best-effort: the scored report must not fail for this
+            log.exception("model answers failed", extra={"report_id": str(report.id)})
+            answers = without_answers(concepts)
 
     overall = {d: _mean([t.scores[d].score for t in topics]) for d in DIMENSIONS}
     report_scores = ReportScores(
@@ -190,6 +211,7 @@ async def _build(db: AsyncSession, report: Report) -> None:
     report.scores = report_scores.model_dump()
     report.metrics = metrics.model_dump()
     report.say_it_better = [b.model_dump() for b in better]
+    report.model_answers = [a.model_dump() for a in answers]
     report.status = "done"
     report.error = None
     await db.commit()

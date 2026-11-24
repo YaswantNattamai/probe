@@ -136,6 +136,14 @@ export interface SayItBetterItem {
   unsupported_claims: string[]
 }
 
+export interface ModelAnswer {
+  topic_index: number
+  title: string
+  question: string
+  key_points: { point: string; covered: boolean }[]
+  model_answer: string | null
+}
+
 export interface ReportOut {
   id: string
   session_id: string
@@ -149,6 +157,7 @@ export interface ReportOut {
   } | null
   metrics: DeliveryMetrics | null
   say_it_better: SayItBetterItem[] | null
+  model_answers?: ModelAnswer[] | null // CS fundamentals questions; absent on older reports
   shared: boolean
   useful: boolean | null
 }

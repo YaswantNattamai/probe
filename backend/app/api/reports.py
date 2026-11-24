@@ -18,7 +18,7 @@ from app.metrics import FEEDBACK
 from app.models import AuditLog, InterviewSession, Report, Turn, TurnAssessment, User
 from app.providers.registry import get_llm
 from app.redis_client import redis
-from app.schemas.report import ReportOut, ReportScores, SayItBetterItem
+from app.schemas.report import ModelAnswer, ReportOut, ReportScores, SayItBetterItem
 from app.services.practice import PracticeOut, list_attempts, practise
 from app.services.reports import request_report
 from app.services.storage import get_storage
@@ -44,6 +44,9 @@ def _out(r: Report) -> ReportOut:
         metrics=DeliveryMetrics.model_validate(r.metrics) if r.metrics else None,
         say_it_better=[SayItBetterItem.model_validate(i) for i in r.say_it_better]
         if r.say_it_better is not None
+        else None,
+        model_answers=[ModelAnswer.model_validate(i) for i in r.model_answers]
+        if r.model_answers is not None
         else None,
         shared=r.share_token is not None,
         useful=None if r.useful_rating is None else bool(r.useful_rating),

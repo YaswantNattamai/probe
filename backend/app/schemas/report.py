@@ -32,6 +32,19 @@ class SayItBetterDraft(BaseModel):
     )
 
 
+class ModelAnswerDraft(BaseModel):
+    topic_index: int = Field(description="The topic_index of the question being answered")
+    model_answer: str = Field(
+        description="What a strong candidate would say out loud in 45-60 seconds: a one-line "
+        "definition, how it works, then an example or trade-off. Covers every key point. Plain "
+        "spoken sentences, no lists or markdown."
+    )
+
+
+class ModelAnswersDraft(BaseModel):
+    answers: list[ModelAnswerDraft]
+
+
 # --- Stored report ---------------------------------------------------------------------------
 
 
@@ -65,6 +78,21 @@ class SayItBetterItem(BaseModel):
     unsupported_claims: list[str]
 
 
+class KeyPoint(BaseModel):
+    point: str
+    covered: bool  # the candidate's answers covered it (from the live assessments)
+
+
+class ModelAnswer(BaseModel):
+    """A CS fundamentals question with the concepts a strong answer covers and a model answer."""
+
+    topic_index: int
+    title: str
+    question: str
+    key_points: list[KeyPoint]
+    model_answer: str | None  # None if it couldn't be generated; the key points still show
+
+
 class ReportOut(BaseModel):
     id: str
     session_id: str
@@ -73,5 +101,6 @@ class ReportOut(BaseModel):
     scores: ReportScores | None
     metrics: DeliveryMetrics | None
     say_it_better: list[SayItBetterItem] | None
+    model_answers: list[ModelAnswer] | None = None
     shared: bool
     useful: bool | None = None

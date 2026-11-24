@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
-  IconArrowLeft, IconArrowRight, IconCheck, IconCopy, IconQuote, IconRefresh, IconShare, IconSparkles,
+  IconArrowLeft, IconArrowRight, IconBook, IconCheck, IconCopy, IconQuote, IconRefresh, IconShare, IconSparkles,
 } from '../icons'
 import { api } from '../lib/api'
-import { DIMENSIONS, INTERVIEW_TYPES, type Dimension, type PracticeOut, type ReportOut, type SessionDetail } from '../lib/types'
+import { DIMENSIONS, INTERVIEW_TYPES, type Dimension, type ModelAnswer, type PracticeOut, type ReportOut, type SessionDetail } from '../lib/types'
 import {
   Alert, Badge, Button, Card, Dialog, Logo, PageHeader, SectionTitle, Spinner, TextArea, useTitle, useToast,
 } from '../ui'
@@ -219,12 +219,68 @@ export function ReportView({ report, practice }: { report: ReportOut; practice?:
           ))}
         </section>
       )}
+
+      {report.model_answers && report.model_answers.length > 0 && <ModelAnswers items={report.model_answers} />}
     </div>
   )
 }
 
+// A revision sheet for concept questions: what a strong answer covers, ticked against what you
+// said, and the model answer (folded, so you can try to recall it first).
+function ModelAnswers({ items }: { items: ModelAnswer[] }) {
+  return (
+    <section className="space-y-4">
+      <div>
+        <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+          <IconBook size={16} /> Model answers
+        </h2>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          Every concept question from this interview, including ones you skipped. The key points are what a strong answer
+          covers; the ticked ones you covered. Try answering out loud before you open the model answer.
+        </p>
+      </div>
+      {items.map((m) => {
+        const got = m.key_points.filter((k) => k.covered).length
+        return (
+          <Card key={m.topic_index} className="space-y-4 text-sm">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{m.title}</p>
+                <p className="mt-0.5 font-medium text-slate-900 dark:text-white">{m.question}</p>
+              </div>
+              <Badge tone={got === m.key_points.length ? 'green' : got === 0 ? 'amber' : 'blue'}>
+                {got} of {m.key_points.length} key points
+              </Badge>
+            </div>
+            <ul className="grid gap-1.5 sm:grid-cols-2">
+              {m.key_points.map((k) => (
+                <li key={k.point} className="flex items-start gap-2">
+                  {k.covered
+                    ? <IconCheck size={16} className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-label="Covered" />
+                    : <span className="mt-[5px] h-2.5 w-2.5 shrink-0 rounded-full border-2 border-slate-300 dark:border-slate-600" aria-label="Not covered" />}
+                  <span className={k.covered ? 'text-slate-800 dark:text-slate-200' : 'text-slate-600 dark:text-slate-400'}>{k.point}</span>
+                </li>
+              ))}
+            </ul>
+            {m.model_answer ? (
+              <details className="group rounded-xl bg-emerald-50/70 p-4 dark:bg-emerald-950/40">
+                <summary className="cursor-pointer select-none font-medium text-emerald-800 dark:text-emerald-300">
+                  Show model answer
+                </summary>
+                <p className="mt-2 leading-relaxed text-slate-800 dark:text-slate-100">{m.model_answer}</p>
+              </details>
+            ) : (
+              <p className="text-slate-500 dark:text-slate-400">The model answer couldn't be written this time; the key points above are what to cover.</p>
+            )}
+          </Card>
+        )
+      })}
+    </section>
+  )
+}
+
 function Generating() {
-  const steps = ['Scoring each topic against the rubric', 'Checking every quote against your answers', 'Measuring delivery', 'Writing stronger versions of your weakest answers']
+  const steps = ['Scoring each topic against the rubric', 'Checking every quote against your answers', 'Measuring delivery', 'Writing stronger versions of your weakest answers', 'Writing model answers for concept questions']
   return (
     <Card className="mx-auto max-w-lg space-y-6 p-8 text-center">
       <Spinner size={32} className="mx-auto text-indigo-600 dark:text-indigo-400" />

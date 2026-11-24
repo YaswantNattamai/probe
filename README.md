@@ -24,7 +24,7 @@ friends a shared, real-time code editor for mock coding rounds.
 | **Hybrid interviewer engine** | A deterministic state machine decides *what kind* of question comes next; the LLM only judges answers and phrases questions. Predictable, testable, and robust to prompt injection. |
 | **Measured judge accuracy** | **87%** exact (95.7% actionable) agreement with 46 hand-labelled answers; rubric scores within **±1 in 96%** of cases (MAE 0.42) vs a 37% keyword baseline. Gated in CI. |
 | **No invented feedback** | Evidence quotes must be verbatim substrings of the transcript; rewrites use `[placeholders]` for unknown facts, and a checker withholds any rewrite that invents numbers or technologies (0% shown hallucinations). |
-| **Practice loop** | CS fundamentals rounds (DBMS, OS, networks, DSA, OOP) from a curated question bank — mix by subject, pick exact topics, or type your own — and re-answering any weak answer from the report with a before/after comparison measured the same way as the original. |
+| **Practice loop** | CS fundamentals rounds (DBMS, OS, networks, DSA, OOP) from a curated question bank — mix by subject, pick exact topics, or type your own — re-answering any weak answer from the report with a before/after comparison measured the same way as the original, and a model answer with a key-point checklist for every CS question asked. |
 | **Agentic prep coach** | Set an interview date; a tool-using agent (Gemini function calling, hand-written loop) reads your scores and weak answers, builds a day-by-day plan of real interviews and coding rooms, and re-plans after every interview, with changes you approve. Guardrails: typed tools, budgets, a loop breaker, a plan validator it self-corrects against (first drafts valid 20% → 100%), and a rule-based fallback. |
 | **Collaborative coding rooms** | Mock coding rounds with friends: a shared Monaco editor kept in sync by a Yjs CRDT over a Redis-backed WebSocket relay, live named cursors, a shared timer, and a sandboxed Run for Python (Pyodide) and JavaScript. Friends join from a link, no account needed. |
 | **Load-tested** | ~**50 concurrent voice interviews per process** at p95 < 50 ms server processing; 100-session task-leak test; reconnection, backpressure, rate limits and per-user cost caps. |
@@ -66,7 +66,7 @@ flowchart LR
 1. **Resume → profile.** PDF text is extracted column-aware (PyMuPDF), then an LLM structures it into a profile you review and edit.
 2. **Plan.** The LLM proposes topics grounded in your resume; code validates them (no hallucinated projects, 2–4 "probe targets" each, time budget).
 3. **Each answer.** The LLM classifies it (complete / vague / incorrect / off-topic…) with verbatim evidence. A deterministic **policy** picks FOLLOW_UP, CLARIFY, NEXT_TOPIC or WRAP_UP. The LLM phrases that in the interviewer's persona, and every sentence is guard-checked before it is spoken.
-4. **Report.** A background job scores each topic against a fixed rubric (clarity, depth, ownership, impact, structure), computes delivery metrics (pace, fillers, long pauses, talk ratio) and writes "say it better" rewrites.
+4. **Report.** A background job scores each topic against a fixed rubric (clarity, depth, ownership, impact, structure), computes delivery metrics (pace, fillers, long pauses, talk ratio) and writes "say it better" rewrites. Every CS question asked (even "I don't know") gets a model answer and a checklist of the key points a strong answer covers, ticked where you covered them.
 
 ## Run it locally (no API keys needed)
 

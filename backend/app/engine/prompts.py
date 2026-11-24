@@ -301,3 +301,27 @@ def say_it_better_messages(
         + untrusted("candidate_profile", profile.model_dump_json())
     )
     return [Message("system", system), Message("user", user)]
+
+
+# --- Model answers for CS fundamentals questions (report) -----------------------------------
+
+
+def model_answers_messages(questions: list[dict[str, Any]]) -> list[Message]:
+    """questions: [{"topic_index", "question", "key_points"}]. Typed-in topics come from the
+    candidate, so the whole list is passed as untrusted data."""
+    system = (
+        "You are a computer science tutor helping a student revise for placement interviews. "
+        "For EACH question, write the model answer a strong candidate would say out loud in "
+        "about 45-60 seconds: a one-line definition, then how it works, then an example or a "
+        "trade-off. Cover every key point listed for that question. Be technically precise and "
+        "correct; if a key point is imprecise, answer the question correctly anyway. Plain spoken "
+        "sentences, no lists, headings or markdown, no personal experience. Return one answer "
+        "per question with its topic_index. " + DATA_RULES
+    )
+    user = (
+        "Write a model answer for every question.\n\n"
+        + task_input({"question_count": len(questions)})
+        + "\n\n"
+        + untrusted("questions", json.dumps(questions, ensure_ascii=False))
+    )
+    return [Message("system", system), Message("user", user)]

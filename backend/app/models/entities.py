@@ -147,6 +147,8 @@ class Report(IdMixin, TimestampMixin, Base):
     scores: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     metrics: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     say_it_better: Mapped[list[Any] | None] = mapped_column(JSONB)
+    # CS fundamentals questions: key-point checklist + model answer (None for older reports)
+    model_answers: Mapped[list[Any] | None] = mapped_column(JSONB)
     share_token: Mapped[str | None] = mapped_column(String(64), unique=True)
     useful_rating: Mapped[int | None] = mapped_column(Integer)  # 1 useful, 0 not useful
     useful_comment: Mapped[str | None] = mapped_column(Text)

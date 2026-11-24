@@ -36,7 +36,13 @@ from app.schemas.ai import (
     PlanTopic,
     Project,
 )
-from app.schemas.report import DimensionJudgement, SayItBetterDraft, TopicJudgement
+from app.schemas.report import (
+    DimensionJudgement,
+    ModelAnswerDraft,
+    ModelAnswersDraft,
+    SayItBetterDraft,
+    TopicJudgement,
+)
 
 TEXT = "text"
 AGENT = "AgentTurn"
@@ -54,6 +60,7 @@ class FakeLLM:
             AnswerAssessment.__name__: _fake_assessment,
             TopicJudgement.__name__: _fake_topic_judgement,
             SayItBetterDraft.__name__: _fake_say_it_better,
+            ModelAnswersDraft.__name__: _fake_model_answers,
             CustomTopicDraft.__name__: _fake_custom_topic,
         }
         self.calls: list[tuple[str, list[Message]]] = []
@@ -355,6 +362,21 @@ def _fake_say_it_better(messages: list[Message]) -> SayItBetterDraft:
     rewrite = f"{opening} The key decision I made was [your decision and why]. "
     rewrite += "As a result, [measurable result such as users or latency]."
     return SayItBetterDraft(missing=missing or ["specific details"], improved_answer=rewrite)
+
+
+def _fake_model_answers(messages: list[Message]) -> ModelAnswersDraft:
+    questions = json.loads(extract_untrusted(messages, "questions") or "[]")
+    return ModelAnswersDraft(
+        answers=[
+            ModelAnswerDraft(
+                topic_index=q["topic_index"],
+                model_answer=f"In short: {q['question']} A strong answer covers "
+                + ", ".join(q["key_points"])
+                + ", with an example.",
+            )
+            for q in questions
+        ]
+    )
 
 
 def _fake_line(messages: list[Message]) -> str:
