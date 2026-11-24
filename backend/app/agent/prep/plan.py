@@ -261,10 +261,10 @@ def baseline_plan(
                     )
                 )
         days.append(DayProposal(date=day, focus=tasks[0].title, tasks=tasks))
-    weakest = ", ".join(progress.get("weakest_skills", [])[:2])
+    weakest_skills = ", ".join(progress.get("weakest_skills", [])[:2])
     summary = (
         "A rule-based plan built from your goal"
-        + (f" and your weakest skills ({weakest})." if weakest else ".")
+        + (f" and your weakest skills ({weakest_skills})." if weakest_skills else ".")
         + " The AI coach will refine it when it is available."
     )
     return PlanProposal(summary=summary, days=days)
