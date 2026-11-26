@@ -13,19 +13,25 @@ def build_llm(
 ) -> ResilientLLM:
     """Background work (resume parsing, plans, reports) uses the patient defaults."""
     s = get_settings()
-    if s.llm_provider == "gemini":
+    inner: LLMProvider
+    if s.llm_provider == "openai":
+        from app.providers.openai_llm import OpenAILLM
+
+        inner = OpenAILLM(s.openai_api_key, s.llm_model, s.llm_thinking_level)
+    elif s.llm_provider == "gemini":
         from app.providers.gemini_llm import GeminiLLM
 
-        inner: LLMProvider = GeminiLLM(s.gemini_api_key, s.llm_model, s.llm_thinking_level)
-        return ResilientLLM(
-            inner,
-            retries=retries,
-            max_retry_after_s=max_retry_after_s,
-            structured_timeout_s=structured_timeout_s,
-        )
-    from app.providers.fake_llm import FakeLLM
+        inner = GeminiLLM(s.gemini_api_key, s.llm_model, s.llm_thinking_level)
+    else:
+        from app.providers.fake_llm import FakeLLM
 
-    return ResilientLLM(FakeLLM(), retries=0)
+        return ResilientLLM(FakeLLM(), retries=0)
+    return ResilientLLM(
+        inner,
+        retries=retries,
+        max_retry_after_s=max_retry_after_s,
+        structured_timeout_s=structured_timeout_s,
+    )
 
 
 @lru_cache
@@ -38,7 +44,7 @@ def get_live_llm() -> LLMProvider:
     """Inside a live interview a reply is useless after ~10 s: retry once, then the session
     pauses with a clear message. Worst case ~13 s instead of ~60 s."""
     s = get_settings()
-    if s.llm_provider != "gemini":
+    if s.llm_provider == "fake":
         return get_llm()  # tests share one fake so they can script it
     return build_llm(retries=1, max_retry_after_s=5.0, structured_timeout_s=6.0)
 

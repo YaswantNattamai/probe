@@ -1,6 +1,6 @@
 """Provider interfaces. Code outside app/providers/ depends only on these types.
 
-Swapping a provider (e.g. Gemini -> another LLM) means adding a module here and a
+Swapping a provider (e.g. OpenAI -> another LLM) means adding a module here and a
 branch in app/providers/registry.py, with no other changes.
 """
 
@@ -61,7 +61,7 @@ class ToolCall:
 @dataclass(frozen=True)
 class AgentTurn:
     """One model reply: text and/or tool calls. `raw` is the provider's own message, sent back
-    verbatim on the next step (Gemini needs its thought signatures returned unchanged)."""
+    verbatim on the next step (reasoning models need their reasoning returned unchanged)."""
 
     text: str
     calls: tuple[ToolCall, ...] = ()

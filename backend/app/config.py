@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     # production nginx proxy serve it under /api. Cookie paths must use the PUBLIC path, or the
     # browser won't send the refresh cookie. Empty when clients call the API directly.
     public_path_prefix: str = "/api"
-    # Background jobs re-queue themselves on a transient AI outage (e.g. Gemini 503 overload)
+    # Background jobs re-queue themselves on a transient AI outage (e.g. a 503 overload)
     # instead of failing after a few seconds of retries. Delay grows per attempt.
     job_retry_delay_s: float = 30.0
     access_token_ttl_s: int = 15 * 60
@@ -37,13 +37,14 @@ class Settings(BaseSettings):
     db_pool_size: int = 20
     db_max_overflow: int = 20
 
-    llm_provider: Literal["fake", "gemini"] = "fake"
+    llm_provider: Literal["fake", "openai", "gemini"] = "fake"
     stt_provider: Literal["fake", "whisper"] = "fake"
     tts_provider: Literal["fake", "piper"] = "fake"
+    openai_api_key: str = ""
     gemini_api_key: str = ""
     llm_model: str = ""
-    # Gemini 3 models "think" before answering. Higher levels add seconds of latency, which a
-    # real-time interviewer cannot afford.
+    # Reasoning models "think" before answering. Higher levels add seconds of latency, which a
+    # real-time interviewer cannot afford. "minimal" = the fastest the provider offers.
     llm_thinking_level: Literal["minimal", "low", "medium", "high"] = "minimal"
 
     # Local speech. "auto" uses the GPU when CUDA is available, else CPU.
@@ -84,6 +85,8 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def _check_provider_config(self) -> "Settings":
         # Fail at startup with a clear message rather than on the first request.
+        if self.llm_provider == "openai" and not (self.openai_api_key and self.llm_model):
+            raise ValueError("LLM_PROVIDER=openai requires OPENAI_API_KEY and LLM_MODEL in .env")
         if self.llm_provider == "gemini" and not (self.gemini_api_key and self.llm_model):
             raise ValueError("LLM_PROVIDER=gemini requires GEMINI_API_KEY and LLM_MODEL in .env")
         if self.storage_backend == "s3" and not self.s3_bucket:

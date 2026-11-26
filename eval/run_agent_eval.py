@@ -262,7 +262,7 @@ async def main() -> int:
         from app.providers.registry import build_llm
 
         llm = build_llm(retries=3, max_retry_after_s=60.0, structured_timeout_s=45.0)
-        model = get_settings().llm_model if get_settings().llm_provider == "gemini" else "fake"
+        model = get_settings().llm_model if get_settings().llm_provider != "fake" else "fake"
 
     scenarios = yaml.safe_load((ROOT / "agent_scenarios.yaml").read_text(encoding="utf-8"))
     if args.limit:

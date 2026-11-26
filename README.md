@@ -22,10 +22,10 @@ friends a shared, real-time code editor for mock coding rounds.
 | **Streaming voice pipeline** | Mic → AudioWorklet (16 kHz PCM) → WebSocket → Silero VAD → end-of-turn detection → streaming Whisper → interviewer engine → LLM streamed **sentence by sentence** → Piper TTS → jitter-buffered playback. **1.56 s voice-to-voice** for the speech pipeline on a laptop GPU; 1.3–1.9 s on CPU in production containers. |
 | **Barge-in** | Talk over the interviewer and it stops mid-sentence. The transcript records only what you *heard*. |
 | **Hybrid interviewer engine** | A deterministic state machine decides *what kind* of question comes next; the LLM only judges answers and phrases questions. Predictable, testable, and robust to prompt injection. |
-| **Measured judge accuracy** | **87%** exact (95.7% actionable) agreement with 46 hand-labelled answers; rubric scores within **±1 in 96%** of cases (MAE 0.42) vs a 37% keyword baseline. Gated in CI. |
+| **Measured judge accuracy** | **87%** exact (95.7% actionable) agreement with 46 hand-labelled answers; rubric scores within **±1 in 96%** of cases (MAE 0.42) vs a 37% keyword baseline, measured with Gemini 3.5 Flash-Lite. Gated in CI. |
 | **No invented feedback** | Evidence quotes must be verbatim substrings of the transcript; rewrites use `[placeholders]` for unknown facts, and a checker withholds any rewrite that invents numbers or technologies (0% shown hallucinations). |
 | **Practice loop** | CS fundamentals rounds (DBMS, OS, networks, DSA, OOP) from a curated question bank — mix by subject, pick exact topics, or type your own — re-answering any weak answer from the report with a before/after comparison measured the same way as the original, and a model answer with a key-point checklist for every CS question asked. |
-| **Agentic prep coach** | Set an interview date; a tool-using agent (Gemini function calling, hand-written loop) reads your scores and weak answers, builds a day-by-day plan of real interviews and coding rooms, and re-plans after every interview, with changes you approve. Guardrails: typed tools, budgets, a loop breaker, a plan validator it self-corrects against (first drafts valid 20% → 100%), and a rule-based fallback. |
+| **Agentic prep coach** | Set an interview date; a tool-using agent (LLM function calling, hand-written loop) reads your scores and weak answers, builds a day-by-day plan of real interviews and coding rooms, and re-plans after every interview, with changes you approve. Guardrails: typed tools, budgets, a loop breaker, a plan validator it self-corrects against (first drafts valid 20% → 100%, measured with Gemini 3.5 Flash-Lite), and a rule-based fallback. |
 | **Collaborative coding rooms** | Mock coding rounds with friends: a shared Monaco editor kept in sync by a Yjs CRDT over a Redis-backed WebSocket relay, live named cursors, a shared timer, and a sandboxed Run for Python (Pyodide) and JavaScript. Friends join from a link, no account needed. |
 | **Load-tested** | ~**50 concurrent voice interviews per process** at p95 < 50 ms server processing; 100-session task-leak test; reconnection, backpressure, rate limits and per-user cost caps. |
 
@@ -45,7 +45,7 @@ flowchart LR
     GW[Gateway<br/>receive / send / timer] --> VAD[Silero VAD +<br/>endpointing]
     VAD --> STT[Streaming<br/>Whisper]
     STT --> ENG[Interviewer engine<br/>state machine]
-    ENG -->|assess + phrase| LLM[Gemini]
+    ENG -->|assess + phrase| LLM[OpenAI]
     ENG --> CH[Sentence<br/>chunker]
     CH --> TTS[Piper TTS]
     TTS --> GW
@@ -86,7 +86,8 @@ python -m arq app.jobs.worker.WorkerSettings        # terminal 2
 cd ../frontend && npm install && npm run dev        # terminal 3 -> http://localhost:5173
 ```
 
-- **Real AI:** set `LLM_PROVIDER=gemini`, `GEMINI_API_KEY` and `LLM_MODEL` in `.env`.
+- **Real AI:** set `LLM_PROVIDER=openai`, `OPENAI_API_KEY` and `LLM_MODEL` (e.g. `gpt-6-luna`) in `.env`.
+  Google Gemini also works: `LLM_PROVIDER=gemini` with `GEMINI_API_KEY`.
 - **Real voice:** `pip install -e ".[voice]"` (add `,gpu` for NVIDIA), download a Piper voice
   (`python -m piper.download_voices en_US-lessac-medium --download-dir models/piper`), then set
   `STT_PROVIDER=whisper` and `TTS_PROVIDER=piper`.
@@ -115,7 +116,7 @@ load balancer with TLS/WSS; uploads can go to S3).
 ## Stack
 
 FastAPI · WebSockets · Pydantic v2 · SQLAlchemy 2 (async) + Alembic · PostgreSQL · Redis · ARQ ·
-Google Gemini (`google-genai`) · faster-whisper · Silero VAD (ONNX) · Piper · React + TypeScript + Vite +
+OpenAI (`openai`, Responses API) or Google Gemini (`google-genai`) · faster-whisper · Silero VAD (ONNX) · Piper · React + TypeScript + Vite +
 Tailwind (own design system, light/dark themes, accessible primitives) · Monaco + Yjs (collaborative editing) · Pyodide · Prometheus + Grafana · Docker · GitHub Actions.
 
 ## Known limitations
