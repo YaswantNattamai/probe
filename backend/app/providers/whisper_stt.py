@@ -71,8 +71,12 @@ def load_model(name: str, cpu_name: str, device: str, models_dir: str) -> tuple[
                 model = WhisperModel(
                     name, device="cuda", compute_type="int8_float16", download_root=models_dir
                 )
-                # Warm-up: the first call compiles kernels and is several times slower.
-                model.transcribe(np.zeros(SAMPLE_RATE, dtype=np.float32), language="en")
+                # Warm-up: the first call compiles kernels and is several times slower. The
+                # segments are lazy, so consume them: missing CUDA libraries only fail here.
+                segments, _ = model.transcribe(
+                    np.zeros(SAMPLE_RATE, dtype=np.float32), language="en"
+                )
+                list(segments)
                 return model, f"{name}@cuda"
         except Exception as exc:  # noqa: BLE001 - any CUDA problem means: use the CPU
             if device == "cuda":

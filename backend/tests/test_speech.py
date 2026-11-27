@@ -124,6 +124,35 @@ async def test_piper_streams_chunks_at_voice_rate() -> None:
     assert len(parts) > 3 and tts.sample_rate == 22050
 
 
+def test_whisper_falls_back_to_cpu_when_cuda_libraries_are_missing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The GPU model loads fine without the CUDA libraries and only fails once it is used."""
+    import sys
+    from types import SimpleNamespace
+
+    from app.providers.whisper_stt import load_model
+
+    class LazyModel:
+        def __init__(self, name: str, device: str, **_: object) -> None:
+            self.device = device
+
+        def transcribe(self, audio: np.ndarray, **_: object) -> tuple[object, None]:
+            def segments():  # type: ignore[no-untyped-def]
+                if self.device == "cuda":
+                    raise RuntimeError("Library cublas64_12.dll is not found")
+                yield from ()
+
+            return segments(), None
+
+    cuda = SimpleNamespace(get_cuda_device_count=lambda: 1)
+    monkeypatch.setitem(sys.modules, "faster_whisper", SimpleNamespace(WhisperModel=LazyModel))
+    monkeypatch.setitem(sys.modules, "ctranslate2", cuda)
+    load = load_model.__wrapped__  # without the cache
+    model, label = load("small.en", "base.en", "auto", "models")
+    assert (model.device, label) == ("cpu", "base.en@cpu")
+
+
 def test_heard_text_tracks_playback_position() -> None:
     from app.ws.gateway import CLIENT_JITTER_S, Delivery
 
