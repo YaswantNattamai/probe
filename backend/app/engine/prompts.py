@@ -1,6 +1,6 @@
 """Prompt construction.
 
-Injection defence (spec 7.5):
+Injection defence:
 1. Every piece of candidate-controlled text (resume, profile, answers) goes inside an
    <untrusted_data> block. Any attempt inside it to open or close such a block is neutralised,
    so the text cannot "escape" into the instruction area.

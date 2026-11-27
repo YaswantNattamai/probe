@@ -1,4 +1,4 @@
-"""Task-leak and backpressure guarantees (spec 4, 6.5, 13.1)."""
+"""Task-leak and backpressure guarantees."""
 
 import asyncio
 from typing import Any

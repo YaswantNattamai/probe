@@ -1,4 +1,4 @@
-"""Rate limits, daily minute/token caps and cost tracking (spec 12)."""
+"""Rate limits, daily minute/token caps and cost tracking."""
 
 import uuid
 

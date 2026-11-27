@@ -1,4 +1,4 @@
-"""Abuse and cost control, enforced server-side in Redis (spec 12).
+"""Abuse and cost control, enforced server-side in Redis.
 
 - Rate limits: fixed-window counters (INCR + EXPIRE). Simple and cheap. A burst can reach
   2x the limit across a window boundary, which is acceptable for abuse protection.

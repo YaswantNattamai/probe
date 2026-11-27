@@ -1,4 +1,4 @@
-"""Output guard: the interviewer must never ask about protected attributes (spec 7.5).
+"""Output guard: the interviewer must never ask about protected attributes.
 
 The system prompt already forbids it; this is the deterministic second layer that does not
 rely on the model's obedience. Patterns target questions about *the candidate* rather than

@@ -1,4 +1,4 @@
-"""Next-action policy: plain deterministic code, no LLM (spec 7.3).
+"""Next-action policy: plain deterministic code, no LLM.
 
 The LLM *judges* the answer (AnswerAssessment) and *phrases* the question, but this
 function alone decides *what kind* of question comes next. Benefits:

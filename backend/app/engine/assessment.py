@@ -1,4 +1,4 @@
-"""Per-answer assessment with evidence validation (spec 7.2).
+"""Per-answer assessment with evidence validation.
 
 The model must back its classification with exact quotes from the answer. If any quote
 is not a real substring of the transcript, the assessment is rejected and requested again.

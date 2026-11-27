@@ -1,4 +1,4 @@
-"""Launch metrics (spec M5): usage, repeat usage, feedback usefulness, score improvement.
+"""Launch metrics: usage, repeat usage, feedback usefulness, score improvement.
 
     python -m app.stats            # JSON to stdout
 
