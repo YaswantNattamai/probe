@@ -22,10 +22,10 @@ friends a shared, real-time code editor for mock coding rounds.
 | **Streaming voice pipeline** | Mic → AudioWorklet (16 kHz PCM) → WebSocket → Silero VAD → end-of-turn detection → streaming Whisper → interviewer engine → LLM streamed **sentence by sentence** → Piper TTS → jitter-buffered playback. **1.56 s voice-to-voice** for the speech pipeline on a laptop GPU; 1.3–1.9 s on CPU in production containers. |
 | **Barge-in** | Talk over the interviewer and it stops mid-sentence. The transcript records only what you *heard*. |
 | **Hybrid interviewer engine** | A deterministic state machine decides *what kind* of question comes next; the LLM only judges answers and phrases questions. Predictable, testable, and robust to prompt injection. |
-| **Measured judge accuracy** | **87%** exact (95.7% actionable) agreement with 46 hand-labelled answers; rubric scores within **±1 in 96%** of cases (MAE 0.42) vs a 37% keyword baseline, measured with Gemini 3.5 Flash-Lite. Gated in CI. |
+| **Measured judge accuracy** | Agreement with 46 hand-labelled answers: rubric scores within **±1 in 99%** of cases (MAE 0.30–0.32) and **78–83%** exact labels over two runs with OpenAI gpt-6-luna (Gemini 3.5 Flash-Lite: 87%, MAE 0.42), vs a 37% keyword baseline. Gated in CI. |
 | **No invented feedback** | Evidence quotes must be verbatim substrings of the transcript; rewrites use `[placeholders]` for unknown facts, and a checker withholds any rewrite that invents numbers or technologies (0% shown hallucinations). |
 | **Practice loop** | CS fundamentals rounds (DBMS, OS, networks, DSA, OOP) from a curated question bank — mix by subject, pick exact topics, or type your own — re-answering any weak answer from the report with a before/after comparison measured the same way as the original, and a model answer with a key-point checklist for every CS question asked. |
-| **Agentic prep coach** | Set an interview date; a tool-using agent (LLM function calling, hand-written loop) reads your scores and weak answers, builds a day-by-day plan of real interviews and coding rooms, and re-plans after every interview, with changes you approve. Guardrails: typed tools, budgets, a loop breaker, a plan validator it self-corrects against (first drafts valid 20% → 100%, measured with Gemini 3.5 Flash-Lite), and a rule-based fallback. |
+| **Agentic prep coach** | Set an interview date; a tool-using agent (LLM function calling, hand-written loop) reads your scores and weak answers, builds a day-by-day plan of real interviews and coding rooms, and re-plans after every interview, with changes you approve. Guardrails: typed tools, budgets, a loop breaker, a plan validator it self-corrects against (all plans valid in the end; first drafts valid 8 of 10 with gpt-6-luna and 2 of 10 with Gemini 3.5 Flash-Lite), and a rule-based fallback. |
 | **Collaborative coding rooms** | Mock coding rounds with friends: a shared Monaco editor kept in sync by a Yjs CRDT over a Redis-backed WebSocket relay, live named cursors, a shared timer, and a sandboxed Run for Python (Pyodide) and JavaScript. Friends join from a link, no account needed. |
 | **Load-tested** | ~**50 concurrent voice interviews per process** at p95 < 50 ms server processing; 100-session task-leak test; reconnection, backpressure, rate limits and per-user cost caps. |
 
@@ -97,11 +97,12 @@ cd ../frontend && npm install && npm run dev        # terminal 3 -> http://local
 
 ```bash
 cd backend
-pytest -q                                   # 212 tests, fake providers, real Postgres/Redis
+pytest -q                                   # 240 tests, fake providers, real Postgres/Redis
 PROBE_SPEECH_TESTS=1 pytest tests/test_speech.py   # real Whisper/Silero/Piper
 python ../eval/run_eval.py                  # LLM-judge agreement vs labelled answers
 python ../eval/run_agent_eval.py            # coach agent vs rule-based baseline, 10 scenarios
-python ../loadtest/run.py --sessions 10 50 100 --server-pid <pid>```
+python ../loadtest/run.py --sessions 10 50 100 --server-pid <pid>
+```
 
 End-to-end tests run a real uvicorn server inside the test event loop and drive real WebSockets,
 including spoken answers (synthetic audio), barge-in, reconnection, connection takeover,
@@ -121,9 +122,10 @@ Tailwind (own design system, light/dark themes, accessible primitives) · Monaco
 
 ## Known limitations
 
-- On the free Gemini tier, LLM latency varies a lot (0.8 s to 9 s+ to first token at peak) and the rate
-  limit is 15 requests/minute. The interviewer falls back to a template question after 4 s rather than
-  leaving silence, but a paid or provisioned LLM is needed for consistently fast turns.
+- LLM latency decides how fast a turn feels. The interviewer falls back to a template question after 4 s
+  rather than leaving silence; on the free Gemini tier (15 requests/minute, 9 s+ at peak) that happens often.
+- The judge is lenient with wrong answers on gpt-6-luna: most of its misses rate an "incorrect" answer
+  "partially correct". Results also vary by about two answers between runs of the same set.
 - The evaluation set has a single labeller and synthetic answers.
 - Self-hosted Whisper on one GPU serialises transcriptions; large deployments need more GPUs or a
   hosted speech-to-text API (one new provider class).

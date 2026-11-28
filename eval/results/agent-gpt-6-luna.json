@@ -1,0 +1,382 @@
+{
+ "summary": {
+  "model": "gpt-6-luna",
+  "scenarios": 10,
+  "agent_score": 0.98,
+  "baseline_score": 1.0,
+  "valid_plan_rate": 1.0,
+  "per_check": {
+   "covers_types": {
+    "agent": 1.0,
+    "baseline": 1.0
+   },
+   "evidence_first": {
+    "agent": 1.0,
+    "baseline": null
+   },
+   "final_mock": {
+    "agent": 1.0,
+    "baseline": 1.0
+   },
+   "has_room": {
+    "agent": 1.0,
+    "baseline": 1.0
+   },
+   "practises_weak": {
+    "agent": 1.0,
+    "baseline": 1.0
+   },
+   "respects_profile": {
+    "agent": 1.0,
+    "baseline": 1.0
+   },
+   "skips_practised": {
+    "agent": 0.0,
+    "baseline": 1.0
+   },
+   "targets_weak": {
+    "agent": 1.0,
+    "baseline": 1.0
+   },
+   "valid": {
+    "agent": 1.0,
+    "baseline": 1.0
+   }
+  },
+  "avg_steps": 5.5,
+  "avg_self_corrections": 0.2,
+  "avg_tokens": 7751.2,
+  "actions_without_approval": 0
+ },
+ "results": [
+  {
+   "id": "weak-os-and-metrics",
+   "agent": {
+    "checks": {
+     "valid": true,
+     "targets_weak": true,
+     "practises_weak": true,
+     "final_mock": true,
+     "evidence_first": true
+    },
+    "score": 1.0,
+    "steps": 6,
+    "tool_calls": {
+     "get_progress": 1,
+     "get_weak_answers": 1,
+     "get_profile": 1,
+     "search_question_bank": 2,
+     "propose_plan": 1
+    },
+    "self_corrections": 0,
+    "tokens": 6483,
+    "seconds": 8.2,
+    "error": ""
+   },
+   "baseline": {
+    "checks": {
+     "valid": true,
+     "targets_weak": true,
+     "practises_weak": true,
+     "final_mock": true
+    },
+    "score": 1.0
+   }
+  },
+  {
+   "id": "networks-no-projects",
+   "agent": {
+    "checks": {
+     "valid": true,
+     "targets_weak": true,
+     "practises_weak": true,
+     "respects_profile": true,
+     "final_mock": true,
+     "evidence_first": true
+    },
+    "score": 1.0,
+    "steps": 6,
+    "tool_calls": {
+     "get_progress": 1,
+     "get_weak_answers": 1,
+     "search_question_bank": 2,
+     "propose_plan": 2
+    },
+    "self_corrections": 1,
+    "tokens": 8725,
+    "seconds": 10.7,
+    "error": ""
+   },
+   "baseline": {
+    "checks": {
+     "valid": true,
+     "targets_weak": true,
+     "practises_weak": true,
+     "respects_profile": true,
+     "final_mock": true
+    },
+    "score": 1.0
+   }
+  },
+  {
+   "id": "dsa-heavy",
+   "agent": {
+    "checks": {
+     "valid": true,
+     "targets_weak": true,
+     "has_room": true,
+     "final_mock": true,
+     "evidence_first": true
+    },
+    "score": 1.0,
+    "steps": 7,
+    "tool_calls": {
+     "get_progress": 1,
+     "get_weak_answers": 1,
+     "search_question_bank": 3,
+     "propose_plan": 2
+    },
+    "self_corrections": 1,
+    "tokens": 16172,
+    "seconds": 19.8,
+    "error": ""
+   },
+   "baseline": {
+    "checks": {
+     "valid": true,
+     "targets_weak": true,
+     "has_room": true,
+     "final_mock": true
+    },
+    "score": 1.0
+   }
+  },
+  {
+   "id": "behavioural-structure",
+   "agent": {
+    "checks": {
+     "valid": true,
+     "covers_types": true,
+     "practises_weak": true,
+     "final_mock": true,
+     "evidence_first": true
+    },
+    "score": 1.0,
+    "steps": 4,
+    "tool_calls": {
+     "get_progress": 1,
+     "get_weak_answers": 1,
+     "get_profile": 1,
+     "propose_plan": 1
+    },
+    "self_corrections": 0,
+    "tokens": 3480,
+    "seconds": 3.8,
+    "error": ""
+   },
+   "baseline": {
+    "checks": {
+     "valid": true,
+     "covers_types": true,
+     "practises_weak": true,
+     "final_mock": true
+    },
+    "score": 1.0
+   }
+  },
+  {
+   "id": "interview-tomorrow",
+   "agent": {
+    "checks": {
+     "valid": true,
+     "final_mock": true,
+     "evidence_first": true
+    },
+    "score": 1.0,
+    "steps": 7,
+    "tool_calls": {
+     "get_progress": 1,
+     "get_weak_answers": 1,
+     "get_profile": 1,
+     "list_recent_interviews": 1,
+     "search_question_bank": 2,
+     "propose_plan": 1
+    },
+    "self_corrections": 0,
+    "tokens": 7304,
+    "seconds": 5.6,
+    "error": ""
+   },
+   "baseline": {
+    "checks": {
+     "valid": true,
+     "final_mock": true
+    },
+    "score": 1.0
+   }
+  },
+  {
+   "id": "brand-new-user",
+   "agent": {
+    "checks": {
+     "valid": true,
+     "covers_types": true,
+     "final_mock": true,
+     "evidence_first": true
+    },
+    "score": 1.0,
+    "steps": 6,
+    "tool_calls": {
+     "get_progress": 1,
+     "get_weak_answers": 1,
+     "get_profile": 1,
+     "search_question_bank": 2,
+     "propose_plan": 1
+    },
+    "self_corrections": 0,
+    "tokens": 9086,
+    "seconds": 9.4,
+    "error": ""
+   },
+   "baseline": {
+    "checks": {
+     "valid": true,
+     "covers_types": true,
+     "final_mock": true
+    },
+    "score": 1.0
+   }
+  },
+  {
+   "id": "two-weak-subjects",
+   "agent": {
+    "checks": {
+     "valid": true,
+     "targets_weak": true,
+     "final_mock": true,
+     "evidence_first": true
+    },
+    "score": 1.0,
+    "steps": 6,
+    "tool_calls": {
+     "get_progress": 1,
+     "get_weak_answers": 1,
+     "search_question_bank": 3,
+     "propose_plan": 1
+    },
+    "self_corrections": 0,
+    "tokens": 10373,
+    "seconds": 8.8,
+    "error": ""
+   },
+   "baseline": {
+    "checks": {
+     "valid": true,
+     "targets_weak": true,
+     "final_mock": true
+    },
+    "score": 1.0
+   }
+  },
+  {
+   "id": "tight-budget-many-weak-answers",
+   "agent": {
+    "checks": {
+     "valid": true,
+     "practises_weak": true,
+     "final_mock": true,
+     "evidence_first": true
+    },
+    "score": 1.0,
+    "steps": 4,
+    "tool_calls": {
+     "get_progress": 1,
+     "get_weak_answers": 1,
+     "get_profile": 1,
+     "propose_plan": 1
+    },
+    "self_corrections": 0,
+    "tokens": 3826,
+    "seconds": 5.5,
+    "error": ""
+   },
+   "baseline": {
+    "checks": {
+     "valid": true,
+     "practises_weak": true,
+     "final_mock": true
+    },
+    "score": 1.0
+   }
+  },
+  {
+   "id": "long-window",
+   "agent": {
+    "checks": {
+     "valid": true,
+     "targets_weak": true,
+     "covers_types": true,
+     "has_room": true,
+     "final_mock": true,
+     "evidence_first": true
+    },
+    "score": 1.0,
+    "steps": 4,
+    "tool_calls": {
+     "get_progress": 1,
+     "get_weak_answers": 1,
+     "search_question_bank": 1,
+     "propose_plan": 1
+    },
+    "self_corrections": 0,
+    "tokens": 6295,
+    "seconds": 10.9,
+    "error": ""
+   },
+   "baseline": {
+    "checks": {
+     "valid": true,
+     "targets_weak": true,
+     "covers_types": true,
+     "has_room": true,
+     "final_mock": true
+    },
+    "score": 1.0
+   }
+  },
+  {
+   "id": "already-practised",
+   "agent": {
+    "checks": {
+     "valid": true,
+     "practises_weak": true,
+     "skips_practised": false,
+     "final_mock": true,
+     "evidence_first": true
+    },
+    "score": 0.8,
+    "steps": 5,
+    "tool_calls": {
+     "get_progress": 1,
+     "get_weak_answers": 1,
+     "get_profile": 1,
+     "search_question_bank": 1,
+     "propose_plan": 1
+    },
+    "self_corrections": 0,
+    "tokens": 5768,
+    "seconds": 7.4,
+    "error": ""
+   },
+   "baseline": {
+    "checks": {
+     "valid": true,
+     "practises_weak": true,
+     "skips_practised": true,
+     "final_mock": true
+    },
+    "score": 1.0
+   }
+  }
+ ]
+}

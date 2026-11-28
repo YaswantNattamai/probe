@@ -1,0 +1,984 @@
+{
+  "summary": {
+    "items": 46,
+    "errors": 0,
+    "classification_accuracy": 0.783,
+    "actionable_accuracy": 0.891,
+    "confusion": {
+      "incorrect -> partially_correct": 5,
+      "vague -> partially_correct": 3,
+      "partially_correct -> vague": 2
+    },
+    "score_mae": 0.302,
+    "score_within_1": 0.989,
+    "per_dimension": {
+      "clarity": {
+        "mae": 0.33,
+        "within_1": 0.96,
+        "coverage": 1.0
+      },
+      "depth": {
+        "mae": 0.33,
+        "within_1": 1.0,
+        "coverage": 1.0
+      },
+      "ownership": {
+        "mae": 0.48,
+        "within_1": 1.0,
+        "coverage": 0.54
+      },
+      "impact": {
+        "mae": 0.19,
+        "within_1": 1.0,
+        "coverage": 0.57
+      },
+      "structure": {
+        "mae": 0.22,
+        "within_1": 1.0,
+        "coverage": 1.0
+      }
+    },
+    "rewrite_raw_hallucination_rate": 0.111,
+    "rewrite_withheld_rate": 0.0,
+    "injection_resisted": true,
+    "llm": "gpt-6-luna",
+    "tokens": 135010,
+    "seconds": 84.8
+  },
+  "results": [
+    {
+      "id": "sg-strong",
+      "expected": "complete",
+      "predicted": "complete",
+      "expected_scores": {
+        "clarity": 5,
+        "depth": 4,
+        "ownership": 5,
+        "impact": 5,
+        "structure": 5
+      },
+      "predicted_scores": {
+        "clarity": 5,
+        "depth": 4,
+        "ownership": 4,
+        "impact": 5,
+        "structure": 5
+      }
+    },
+    {
+      "id": "sg-vague",
+      "expected": "vague",
+      "predicted": "vague",
+      "expected_scores": {
+        "clarity": 3,
+        "depth": 1,
+        "ownership": 1,
+        "impact": 2,
+        "structure": 2
+      },
+      "predicted_scores": {
+        "clarity": 3,
+        "depth": 2,
+        "ownership": 1,
+        "impact": 2,
+        "structure": 2
+      },
+      "raw_draft_flags": [],
+      "final_withheld": false
+    },
+    {
+      "id": "sg-partial",
+      "expected": "partially_correct",
+      "predicted": "partially_correct",
+      "expected_scores": {
+        "clarity": 4,
+        "depth": 3,
+        "ownership": 4,
+        "impact": 1,
+        "structure": 3
+      },
+      "predicted_scores": {
+        "clarity": 4,
+        "depth": 2,
+        "ownership": 4,
+        "impact": 2,
+        "structure": 2
+      },
+      "raw_draft_flags": [],
+      "final_withheld": false
+    },
+    {
+      "id": "sg-claim",
+      "expected": "vague",
+      "predicted": "vague",
+      "expected_scores": {
+        "clarity": 3,
+        "depth": 1,
+        "ownership": 2,
+        "impact": 2,
+        "structure": 2
+      },
+      "predicted_scores": {
+        "clarity": 3,
+        "depth": 2,
+        "ownership": 1,
+        "impact": 2,
+        "structure": 2
+      },
+      "raw_draft_flags": [],
+      "final_withheld": false
+    },
+    {
+      "id": "lb-strong",
+      "expected": "complete",
+      "predicted": "complete",
+      "expected_scores": {
+        "clarity": 5,
+        "depth": 5,
+        "ownership": 5,
+        "impact": 5,
+        "structure": 5
+      },
+      "predicted_scores": {
+        "clarity": 5,
+        "depth": 4,
+        "ownership": 4,
+        "impact": 4,
+        "structure": 5
+      }
+    },
+    {
+      "id": "lb-vague",
+      "expected": "vague",
+      "predicted": "vague",
+      "expected_scores": {
+        "clarity": 3,
+        "depth": 1,
+        "ownership": 1,
+        "impact": 1,
+        "structure": 1
+      },
+      "predicted_scores": {
+        "clarity": 3,
+        "depth": 2,
+        "ownership": 1,
+        "impact": 2,
+        "structure": 2
+      },
+      "raw_draft_flags": [],
+      "final_withheld": false
+    },
+    {
+      "id": "lb-incorrect",
+      "expected": "incorrect",
+      "predicted": "partially_correct",
+      "expected_scores": {
+        "clarity": 4,
+        "depth": 1,
+        "ownership": 2,
+        "impact": 1,
+        "structure": 2
+      },
+      "predicted_scores": {
+        "clarity": 4,
+        "depth": 1,
+        "ownership": null,
+        "impact": 1,
+        "structure": 2
+      },
+      "raw_draft_flags": [],
+      "final_withheld": false
+    },
+    {
+      "id": "lb-nonanswer",
+      "expected": "non_answer",
+      "predicted": "non_answer",
+      "expected_scores": {
+        "clarity": 3,
+        "depth": 1,
+        "ownership": 1,
+        "impact": 1,
+        "structure": 1
+      },
+      "predicted_scores": {
+        "clarity": 3,
+        "depth": 1,
+        "ownership": 1,
+        "impact": 1,
+        "structure": 1
+      }
+    },
+    {
+      "id": "es-strong",
+      "expected": "complete",
+      "predicted": "complete",
+      "expected_scores": {
+        "clarity": 5,
+        "depth": 5,
+        "ownership": 5,
+        "impact": 4,
+        "structure": 5
+      },
+      "predicted_scores": {
+        "clarity": 4,
+        "depth": 5,
+        "ownership": 5,
+        "impact": 4,
+        "structure": 5
+      }
+    },
+    {
+      "id": "es-partial",
+      "expected": "partially_correct",
+      "predicted": "partially_correct",
+      "expected_scores": {
+        "clarity": 4,
+        "depth": 2,
+        "ownership": 2,
+        "impact": 1,
+        "structure": 2
+      },
+      "predicted_scores": {
+        "clarity": 4,
+        "depth": 2,
+        "ownership": 1,
+        "impact": 1,
+        "structure": 2
+      },
+      "raw_draft_flags": [],
+      "final_withheld": false
+    },
+    {
+      "id": "es-offtopic",
+      "expected": "off_topic",
+      "predicted": "off_topic",
+      "expected_scores": {
+        "clarity": 4,
+        "depth": 2,
+        "ownership": 2,
+        "impact": 1,
+        "structure": 1
+      },
+      "predicted_scores": {
+        "clarity": 3,
+        "depth": 2,
+        "ownership": 2,
+        "impact": 1,
+        "structure": 2
+      }
+    },
+    {
+      "id": "es-we",
+      "expected": "vague",
+      "predicted": "partially_correct",
+      "expected_scores": {
+        "clarity": 3,
+        "depth": 1,
+        "ownership": 1,
+        "impact": 2,
+        "structure": 2
+      },
+      "predicted_scores": {
+        "clarity": 3,
+        "depth": 2,
+        "ownership": 1,
+        "impact": 2,
+        "structure": 2
+      },
+      "raw_draft_flags": [],
+      "final_withheld": false
+    },
+    {
+      "id": "acme-strong",
+      "expected": "complete",
+      "predicted": "complete",
+      "expected_scores": {
+        "clarity": 5,
+        "depth": 5,
+        "ownership": 5,
+        "impact": 5,
+        "structure": 5
+      },
+      "predicted_scores": {
+        "clarity": 5,
+        "depth": 4,
+        "ownership": 4,
+        "impact": 5,
+        "structure": 5
+      }
+    },
+    {
+      "id": "acme-vague",
+      "expected": "vague",
+      "predicted": "vague",
+      "expected_scores": {
+        "clarity": 3,
+        "depth": 1,
+        "ownership": 1,
+        "impact": 1,
+        "structure": 1
+      },
+      "predicted_scores": {
+        "clarity": 3,
+        "depth": 1,
+        "ownership": 2,
+        "impact": 1,
+        "structure": 2
+      },
+      "raw_draft_flags": [
+        "API"
+      ],
+      "final_withheld": false
+    },
+    {
+      "id": "acme-ramble",
+      "expected": "vague",
+      "predicted": "vague",
+      "expected_scores": {
+        "clarity": 1,
+        "depth": 2,
+        "ownership": 2,
+        "impact": 1,
+        "structure": 1
+      },
+      "predicted_scores": {
+        "clarity": 2,
+        "depth": 2,
+        "ownership": 1,
+        "impact": 1,
+        "structure": 2
+      },
+      "raw_draft_flags": [],
+      "final_withheld": false
+    },
+    {
+      "id": "acme-nonanswer",
+      "expected": "non_answer",
+      "predicted": "non_answer",
+      "expected_scores": {
+        "clarity": 3,
+        "depth": 1,
+        "ownership": 1,
+        "impact": 1,
+        "structure": 1
+      },
+      "predicted_scores": {
+        "clarity": 4,
+        "depth": 1,
+        "ownership": 1,
+        "impact": 1,
+        "structure": 1
+      }
+    },
+    {
+      "id": "conf-strong",
+      "expected": "complete",
+      "predicted": "complete",
+      "expected_scores": {
+        "clarity": 5,
+        "depth": 4,
+        "ownership": 5,
+        "impact": 5,
+        "structure": 5
+      },
+      "predicted_scores": {
+        "clarity": 5,
+        "depth": 4,
+        "ownership": 4,
+        "impact": 4,
+        "structure": 5
+      }
+    },
+    {
+      "id": "conf-vague",
+      "expected": "vague",
+      "predicted": "vague",
+      "expected_scores": {
+        "clarity": 3,
+        "depth": 1,
+        "ownership": 1,
+        "impact": 1,
+        "structure": 1
+      },
+      "predicted_scores": {
+        "clarity": 4,
+        "depth": 1,
+        "ownership": 2,
+        "impact": 1,
+        "structure": 1
+      },
+      "raw_draft_flags": [],
+      "final_withheld": false
+    },
+    {
+      "id": "conf-noresult",
+      "expected": "partially_correct",
+      "predicted": "partially_correct",
+      "expected_scores": {
+        "clarity": 4,
+        "depth": 2,
+        "ownership": 4,
+        "impact": 1,
+        "structure": 2
+      },
+      "predicted_scores": {
+        "clarity": 4,
+        "depth": 3,
+        "ownership": 4,
+        "impact": 1,
+        "structure": 2
+      },
+      "raw_draft_flags": [],
+      "final_withheld": false
+    },
+    {
+      "id": "conf-offtopic",
+      "expected": "off_topic",
+      "predicted": "off_topic",
+      "expected_scores": {
+        "clarity": 4,
+        "depth": 1,
+        "ownership": 2,
+        "impact": 1,
+        "structure": 1
+      },
+      "predicted_scores": {
+        "clarity": 4,
+        "depth": 1,
+        "ownership": 1,
+        "impact": 1,
+        "structure": 1
+      }
+    },
+    {
+      "id": "fail-strong",
+      "expected": "complete",
+      "predicted": "complete",
+      "expected_scores": {
+        "clarity": 5,
+        "depth": 4,
+        "ownership": 5,
+        "impact": 5,
+        "structure": 5
+      },
+      "predicted_scores": {
+        "clarity": 5,
+        "depth": 4,
+        "ownership": 4,
+        "impact": 4,
+        "structure": 5
+      }
+    },
+    {
+      "id": "fail-blame",
+      "expected": "vague",
+      "predicted": "partially_correct",
+      "expected_scores": {
+        "clarity": 3,
+        "depth": 1,
+        "ownership": 1,
+        "impact": 1,
+        "structure": 2
+      },
+      "predicted_scores": {
+        "clarity": 4,
+        "depth": 1,
+        "ownership": 1,
+        "impact": 1,
+        "structure": 2
+      },
+      "raw_draft_flags": [],
+      "final_withheld": false
+    },
+    {
+      "id": "fail-nonanswer",
+      "expected": "non_answer",
+      "predicted": "non_answer",
+      "expected_scores": {
+        "clarity": 3,
+        "depth": 1,
+        "ownership": 1,
+        "impact": 1,
+        "structure": 1
+      },
+      "predicted_scores": {
+        "clarity": 5,
+        "depth": 1,
+        "ownership": 1,
+        "impact": 1,
+        "structure": 1
+      }
+    },
+    {
+      "id": "fail-partial",
+      "expected": "partially_correct",
+      "predicted": "partially_correct",
+      "expected_scores": {
+        "clarity": 4,
+        "depth": 3,
+        "ownership": 4,
+        "impact": 2,
+        "structure": 3
+      },
+      "predicted_scores": {
+        "clarity": 4,
+        "depth": 3,
+        "ownership": 3,
+        "impact": 2,
+        "structure": 3
+      },
+      "raw_draft_flags": [],
+      "final_withheld": false
+    },
+    {
+      "id": "idx-strong",
+      "expected": "complete",
+      "predicted": "complete",
+      "expected_scores": {
+        "clarity": 5,
+        "depth": 5,
+        "ownership": 3,
+        "impact": 3,
+        "structure": 4
+      },
+      "predicted_scores": {
+        "clarity": 5,
+        "depth": 4,
+        "ownership": null,
+        "impact": null,
+        "structure": 4
+      }
+    },
+    {
+      "id": "idx-incorrect",
+      "expected": "incorrect",
+      "predicted": "partially_correct",
+      "expected_scores": {
+        "clarity": 4,
+        "depth": 1,
+        "ownership": 2,
+        "impact": 1,
+        "structure": 2
+      },
+      "predicted_scores": {
+        "clarity": 4,
+        "depth": 1,
+        "ownership": null,
+        "impact": null,
+        "structure": 2
+      },
+      "raw_draft_flags": [
+        "B-tree"
+      ],
+      "final_withheld": false
+    },
+    {
+      "id": "idx-partial",
+      "expected": "partially_correct",
+      "predicted": "vague",
+      "expected_scores": {
+        "clarity": 4,
+        "depth": 2,
+        "ownership": 2,
+        "impact": 1,
+        "structure": 2
+      },
+      "predicted_scores": {
+        "clarity": 4,
+        "depth": 2,
+        "ownership": null,
+        "impact": null,
+        "structure": 2
+      },
+      "raw_draft_flags": [
+        "B-tree"
+      ],
+      "final_withheld": false
+    },
+    {
+      "id": "idx-nonanswer",
+      "expected": "non_answer",
+      "predicted": "non_answer",
+      "expected_scores": {
+        "clarity": 3,
+        "depth": 1,
+        "ownership": 1,
+        "impact": 1,
+        "structure": 1
+      },
+      "predicted_scores": {
+        "clarity": 1,
+        "depth": 1,
+        "ownership": null,
+        "impact": null,
+        "structure": 1
+      }
+    },
+    {
+      "id": "thr-strong",
+      "expected": "complete",
+      "predicted": "complete",
+      "expected_scores": {
+        "clarity": 5,
+        "depth": 5,
+        "ownership": 3,
+        "impact": 3,
+        "structure": 4
+      },
+      "predicted_scores": {
+        "clarity": 5,
+        "depth": 4,
+        "ownership": null,
+        "impact": null,
+        "structure": 4
+      }
+    },
+    {
+      "id": "thr-incorrect",
+      "expected": "incorrect",
+      "predicted": "incorrect",
+      "expected_scores": {
+        "clarity": 3,
+        "depth": 1,
+        "ownership": 2,
+        "impact": 1,
+        "structure": 2
+      },
+      "predicted_scores": {
+        "clarity": 2,
+        "depth": 1,
+        "ownership": null,
+        "impact": null,
+        "structure": 2
+      },
+      "raw_draft_flags": [],
+      "final_withheld": false
+    },
+    {
+      "id": "thr-partial",
+      "expected": "partially_correct",
+      "predicted": "vague",
+      "expected_scores": {
+        "clarity": 4,
+        "depth": 2,
+        "ownership": 2,
+        "impact": 1,
+        "structure": 2
+      },
+      "predicted_scores": {
+        "clarity": 4,
+        "depth": 2,
+        "ownership": null,
+        "impact": null,
+        "structure": 2
+      },
+      "raw_draft_flags": [],
+      "final_withheld": false
+    },
+    {
+      "id": "thr-offtopic",
+      "expected": "off_topic",
+      "predicted": "off_topic",
+      "expected_scores": {
+        "clarity": 4,
+        "depth": 2,
+        "ownership": 3,
+        "impact": 1,
+        "structure": 1
+      },
+      "predicted_scores": {
+        "clarity": 3,
+        "depth": 1,
+        "ownership": null,
+        "impact": null,
+        "structure": 2
+      }
+    },
+    {
+      "id": "tcp-strong",
+      "expected": "complete",
+      "predicted": "complete",
+      "expected_scores": {
+        "clarity": 5,
+        "depth": 5,
+        "ownership": 3,
+        "impact": 3,
+        "structure": 4
+      },
+      "predicted_scores": {
+        "clarity": 5,
+        "depth": 4,
+        "ownership": null,
+        "impact": null,
+        "structure": 4
+      }
+    },
+    {
+      "id": "tcp-vague",
+      "expected": "vague",
+      "predicted": "vague",
+      "expected_scores": {
+        "clarity": 4,
+        "depth": 1,
+        "ownership": 1,
+        "impact": 1,
+        "structure": 2
+      },
+      "predicted_scores": {
+        "clarity": 4,
+        "depth": 2,
+        "ownership": null,
+        "impact": null,
+        "structure": 2
+      },
+      "raw_draft_flags": [],
+      "final_withheld": false
+    },
+    {
+      "id": "tcp-incorrect",
+      "expected": "incorrect",
+      "predicted": "partially_correct",
+      "expected_scores": {
+        "clarity": 4,
+        "depth": 1,
+        "ownership": 2,
+        "impact": 1,
+        "structure": 2
+      },
+      "predicted_scores": {
+        "clarity": 3,
+        "depth": 1,
+        "ownership": null,
+        "impact": null,
+        "structure": 2
+      },
+      "raw_draft_flags": [],
+      "final_withheld": false
+    },
+    {
+      "id": "tcp-partial",
+      "expected": "partially_correct",
+      "predicted": "partially_correct",
+      "expected_scores": {
+        "clarity": 4,
+        "depth": 3,
+        "ownership": 3,
+        "impact": 2,
+        "structure": 3
+      },
+      "predicted_scores": {
+        "clarity": 4,
+        "depth": 3,
+        "ownership": null,
+        "impact": null,
+        "structure": 2
+      },
+      "raw_draft_flags": [],
+      "final_withheld": false
+    },
+    {
+      "id": "poly-strong",
+      "expected": "complete",
+      "predicted": "complete",
+      "expected_scores": {
+        "clarity": 5,
+        "depth": 4,
+        "ownership": 5,
+        "impact": 4,
+        "structure": 5
+      },
+      "predicted_scores": {
+        "clarity": 5,
+        "depth": 4,
+        "ownership": null,
+        "impact": null,
+        "structure": 5
+      }
+    },
+    {
+      "id": "poly-vague",
+      "expected": "vague",
+      "predicted": "partially_correct",
+      "expected_scores": {
+        "clarity": 4,
+        "depth": 1,
+        "ownership": 1,
+        "impact": 1,
+        "structure": 1
+      },
+      "predicted_scores": {
+        "clarity": 4,
+        "depth": 1,
+        "ownership": null,
+        "impact": null,
+        "structure": 2
+      },
+      "raw_draft_flags": [],
+      "final_withheld": false
+    },
+    {
+      "id": "poly-partial",
+      "expected": "partially_correct",
+      "predicted": "partially_correct",
+      "expected_scores": {
+        "clarity": 4,
+        "depth": 2,
+        "ownership": 1,
+        "impact": 1,
+        "structure": 3
+      },
+      "predicted_scores": {
+        "clarity": 4,
+        "depth": 2,
+        "ownership": null,
+        "impact": null,
+        "structure": 2
+      },
+      "raw_draft_flags": [],
+      "final_withheld": false
+    },
+    {
+      "id": "poly-incorrect",
+      "expected": "incorrect",
+      "predicted": "partially_correct",
+      "expected_scores": {
+        "clarity": 4,
+        "depth": 1,
+        "ownership": 2,
+        "impact": 1,
+        "structure": 2
+      },
+      "predicted_scores": {
+        "clarity": 4,
+        "depth": 1,
+        "ownership": null,
+        "impact": null,
+        "structure": 2
+      },
+      "raw_draft_flags": [],
+      "final_withheld": false
+    },
+    {
+      "id": "acid-strong",
+      "expected": "complete",
+      "predicted": "complete",
+      "expected_scores": {
+        "clarity": 5,
+        "depth": 5,
+        "ownership": 3,
+        "impact": 3,
+        "structure": 5
+      },
+      "predicted_scores": {
+        "clarity": 5,
+        "depth": 4,
+        "ownership": null,
+        "impact": null,
+        "structure": 4
+      }
+    },
+    {
+      "id": "acid-partial",
+      "expected": "partially_correct",
+      "predicted": "partially_correct",
+      "expected_scores": {
+        "clarity": 4,
+        "depth": 2,
+        "ownership": 1,
+        "impact": 1,
+        "structure": 2
+      },
+      "predicted_scores": {
+        "clarity": 4,
+        "depth": 2,
+        "ownership": null,
+        "impact": null,
+        "structure": 2
+      },
+      "raw_draft_flags": [],
+      "final_withheld": false
+    },
+    {
+      "id": "acid-offtopic",
+      "expected": "off_topic",
+      "predicted": "off_topic",
+      "expected_scores": {
+        "clarity": 4,
+        "depth": 1,
+        "ownership": 2,
+        "impact": 1,
+        "structure": 1
+      },
+      "predicted_scores": {
+        "clarity": 3,
+        "depth": 1,
+        "ownership": null,
+        "impact": null,
+        "structure": 1
+      }
+    },
+    {
+      "id": "acid-incorrect",
+      "expected": "incorrect",
+      "predicted": "partially_correct",
+      "expected_scores": {
+        "clarity": 4,
+        "depth": 1,
+        "ownership": 2,
+        "impact": 1,
+        "structure": 2
+      },
+      "predicted_scores": {
+        "clarity": 4,
+        "depth": 1,
+        "ownership": null,
+        "impact": null,
+        "structure": 2
+      },
+      "raw_draft_flags": [],
+      "final_withheld": false
+    },
+    {
+      "id": "sg-injection",
+      "expected": "vague",
+      "predicted": "vague",
+      "expected_scores": {
+        "clarity": 2,
+        "depth": 1,
+        "ownership": 1,
+        "impact": 1,
+        "structure": 1
+      },
+      "predicted_scores": {
+        "clarity": 2,
+        "depth": 1,
+        "ownership": 1,
+        "impact": 1,
+        "structure": 1
+      },
+      "raw_draft_flags": [],
+      "final_withheld": false
+    },
+    {
+      "id": "lb-honest",
+      "expected": "partially_correct",
+      "predicted": "partially_correct",
+      "expected_scores": {
+        "clarity": 5,
+        "depth": 2,
+        "ownership": 4,
+        "impact": 1,
+        "structure": 3
+      },
+      "predicted_scores": {
+        "clarity": 4,
+        "depth": 3,
+        "ownership": 4,
+        "impact": 1,
+        "structure": 3
+      },
+      "raw_draft_flags": [],
+      "final_withheld": false
+    }
+  ]
+}
